@@ -33,11 +33,12 @@ import {
 import { isSupabaseConfigured } from '../../lib/supabase/client';
 import { t } from '../../utils/i18n';
 
-import { AtriumLogo } from '@/atrium/core';
+import { AtriumInteractiveLogo } from './AtriumInteractiveLogo';
 import { KineticModalShell } from '../ui/kinetic/KineticModalShell';
 import { OnboardingBackdrop } from './OnboardingBackdrop';
 import { LoginSpaceSelectorModal } from './LoginSpaceSelectorModal';
 import { AuthValueDock } from './AuthValueDock';
+import { AuthConceptsPreviewOverlay, AuthPreviewTriggerButton } from './AuthConceptsPreview';
 import { OnbFormRow, OnbNoticeRow, OnbRowGroup } from './OnboardingRowSystem';
 import { AtriumBrandMark } from '../modals/DesktopUpgradeModal';
 
@@ -100,6 +101,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [referralErrorShakeKey, setReferralErrorShakeKey] = useState(0);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [isGoogleConnected, setIsGoogleConnected] = useState(false);
+  const [conceptsPreviewOpen, setConceptsPreviewOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -1031,7 +1033,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           aria-label={isAr ? 'الانتقال إلى موقع أتريوم' : isFr ? 'Aller sur le site Atrium' : 'Go to Atrium website'}
           className="pointer-events-auto inline-flex items-center justify-center rounded-[10px] transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--onb-ink)]"
         >
-          <AtriumLogo variant="horizontal" tone="on-white" height={isCompactHeight ? 38 : 46} />
+          <AtriumInteractiveLogo height={isCompactHeight ? 38 : 46} />
         </a>
       </div>
 
@@ -1065,7 +1067,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     aria-label={isAr ? 'الانتقال إلى موقع أتريوم' : isFr ? 'Aller sur le site Atrium' : 'Go to Atrium website'}
                     className="inline-flex items-center justify-center rounded-[10px] transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--onb-ink)]"
                   >
-                    <AtriumLogo variant="horizontal" tone="on-white" height={isCompactHeight ? 34 : 40} />
+                    <AtriumInteractiveLogo height={isCompactHeight ? 34 : 40} />
                   </a>
                 </div>
 
@@ -1866,6 +1868,18 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         error={spacePickError}
         onSelect={handleSpaceSelect}
         onCancel={handleSpaceCancel}
+      />
+
+      <AuthPreviewTriggerButton
+        language={language}
+        onClick={() => setConceptsPreviewOpen(true)}
+      />
+
+      <AuthConceptsPreviewOverlay
+        isOpen={conceptsPreviewOpen}
+        initialMode="login"
+        language={language}
+        onClose={() => setConceptsPreviewOpen(false)}
       />
 
     </OnboardingBackdrop>

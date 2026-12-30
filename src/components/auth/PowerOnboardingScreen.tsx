@@ -135,6 +135,7 @@ import { AtriumBrandMark } from '../modals/DesktopUpgradeModal';
 import { resolveTransitionOrigin } from '../../utils/themeTransition';
 import { OnboardingColumnStage, type OnboardingColumnStageHandle } from './OnboardingColumnStage';
 import { AuthValueDock } from './AuthValueDock';
+import { AuthConceptsPreviewOverlay, AuthPreviewTriggerButton } from './AuthConceptsPreview';
 import { OnboardingEmailVerifyStep } from './OnboardingEmailVerifyStep';
 import { OnboardingLanguageStep } from './OnboardingLanguageStep';
 import { OnboardingPasswordStep } from './OnboardingPasswordStep';
@@ -189,95 +190,11 @@ import { ScrollJumpPill } from '../ui/ScrollJumpPill';
 import { LiquidButton, notifyModalValidationError } from '@/atrium/core';
 import { AtriumButton } from '../ui/AtriumButton';
 import { isPhase2_5Enabled } from '../../config/featureFlags';
-import {
-  BRAND_COLORS,
-  LOCKUP_METRICS,
-  MARK_DIAMOND,
-  MARK_PETALS,
-  WORDMARK_LETTERS,
-  WORDMARK_ORDER,
-} from '../../atrium/components/Logo/atriumBrandData';
-
-const ONB_PETAL_OFFSETS: ReadonlyArray<readonly [number, number]> = [
-  [14, -14],
-  [14, 14],
-  [-14, 14],
-  [-14, -14],
-];
+import { AtriumInteractiveLogo } from './AtriumInteractiveLogo';
 
 const LANDING_PAGE_URL =
   ((import.meta.env.VITE_LANDING_PAGE_URL as string | undefined) || '').trim() ||
   'https://atrium.atriumdz.workers.dev/';
-
-const OnboardingBrandLockup: React.FC<{
-  variant: 'horizontal' | 'mark';
-  height: number;
-  stepKey?: number;
-  isReducedMotion?: boolean;
-}> = ({ variant, height, stepKey, isReducedMotion = false }) => {
-  const spec = LOCKUP_METRICS[variant];
-  const width = (height * spec.width) / spec.height;
-  const [mx, my] =
-    variant === 'horizontal' ? LOCKUP_METRICS.horizontal.markCenter : LOCKUP_METRICS.mark.center;
-  const { iDotCenter, iDotScale } = LOCKUP_METRICS.horizontal;
-
-  return (
-    <svg
-      role="img"
-      aria-label={variant === 'mark' ? 'Atrium mark' : 'Atrium'}
-      data-icon-role="logo"
-      data-logo-variant={variant}
-      viewBox={spec.viewBox}
-      width={width}
-      height={height}
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className="block shrink-0 select-none overflow-visible"
-    >
-      <g transform={`translate(${mx} ${my})`}>
-        {MARK_PETALS.map((d, idx) => {
-          const [px, py] = ONB_PETAL_OFFSETS[idx] || [0, 0];
-          return (
-            <g
-              key={idx}
-              className="atr-onb-brand-petal"
-              style={
-                {
-                  '--atr-px': `${px}px`,
-                  '--atr-py': `${py}px`,
-                  '--atr-asm-delay': `${idx * 55}ms`,
-                } as React.CSSProperties
-              }
-            >
-              <path d={d} fill="var(--ob-text-heading, #14110F)" />
-            </g>
-          );
-        })}
-        <g className="atr-onb-brand-diamond-in">
-          <path d={MARK_DIAMOND} fill={BRAND_COLORS.orange} className="atr-onb-brand-diamond" />
-        </g>
-        {variant === 'mark' && stepKey !== undefined && !isReducedMotion && (
-          <path
-            key={stepKey}
-            d={MARK_DIAMOND}
-            fill={BRAND_COLORS.orange}
-            className="atr-onb-brand-step-glint pointer-events-none"
-          />
-        )}
-      </g>
-      {variant === 'horizontal' && (
-        <g>
-          {WORDMARK_ORDER.map((ch) => (
-            <path key={ch} d={WORDMARK_LETTERS[ch]} fill="var(--ob-text-heading, #14110F)" />
-          ))}
-          <g transform={`translate(${iDotCenter[0]} ${iDotCenter[1]}) scale(${iDotScale})`}>
-            <path d={MARK_DIAMOND} fill={BRAND_COLORS.orange} className="atr-onb-brand-diamond" />
-          </g>
-        </g>
-      )}
-    </svg>
-  );
-};
 
 export interface DashboardTransitionHint {
   targetScreen?: string;
@@ -482,6 +399,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   const [columnStep, setColumnStep] = useState<number>(initialStep);
   const [cascadeBaseMs, setCascadeBaseMs] = useState<number>(30);
   const [isLaunchingToDashboard, setIsLaunchingToDashboard] = useState(false);
+  const [conceptsPreviewOpen, setConceptsPreviewOpen] = useState(false);
   const [showLaunchLoader, setShowLaunchLoader] = useState(false);
   const [launchLockupReady, setLaunchLockupReady] = useState(false);
   const launchPersistDeferredRef = useRef(false);
@@ -3253,10 +3171,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
           aria-label={isAr ? 'الانتقال إلى موقع أتريوم' : isFr ? 'Aller sur le site Atrium' : 'Go to Atrium website'}
           className={`${isLaunchingToDashboard ? 'pointer-events-none' : 'pointer-events-auto'} inline-flex items-center justify-center rounded-[10px] transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--onb-ink)]`}
         >
-          <OnboardingBrandLockup
-            variant="horizontal"
+          <AtriumInteractiveLogo
             height={isCompactHeight ? 38 : 46}
-            stepKey={isAuthStage ? undefined : currentStep}
+            triggerKey={isAuthStage ? 'auth' : currentStep}
             isReducedMotion={isReducedMotion}
           />
         </a>
@@ -3389,9 +3306,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                       aria-label={isAr ? 'الانتقال إلى موقع أتريوم' : isFr ? 'Aller sur le site Atrium' : 'Go to Atrium website'}
                       className="inline-flex items-center justify-center rounded-[10px] transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--onb-ink)]"
                     >
-                      <OnboardingBrandLockup
-                        variant="horizontal"
+                      <AtriumInteractiveLogo
                         height={isCompactHeight ? 34 : 40}
+                        triggerKey="returning"
                         isReducedMotion={isReducedMotion}
                       />
                     </a>
@@ -3572,9 +3489,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                     aria-label={isAr ? 'الانتقال إلى موقع أتريوم' : isFr ? 'Aller sur le site Atrium' : 'Go to Atrium website'}
                     className="inline-flex items-center justify-center rounded-[10px] transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--onb-ink)]"
                   >
-                    <OnboardingBrandLockup
-                      variant="horizontal"
+                    <AtriumInteractiveLogo
                       height={isCompactHeight ? 34 : 40}
+                      triggerKey="auth-mobile"
                       isReducedMotion={isReducedMotion}
                     />
                   </a>
@@ -3945,10 +3862,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                       aria-label={isAr ? 'الانتقال إلى موقع أتريوم' : isFr ? 'Aller sur le site Atrium' : 'Go to Atrium website'}
                       className="inline-flex items-center justify-center rounded-[10px] transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--onb-ink)]"
                     >
-                      <OnboardingBrandLockup
-                        variant="horizontal"
+                      <AtriumInteractiveLogo
                         height={isCompactHeight ? 34 : 40}
-                        stepKey={currentStep}
+                        triggerKey={currentStep}
                         isReducedMotion={isReducedMotion}
                       />
                     </a>
@@ -5269,6 +5185,21 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
             />
           )}
         </AuthValueDock>
+
+        {isAuthStage && (
+          <>
+            <AuthPreviewTriggerButton
+              language={language}
+              onClick={() => setConceptsPreviewOpen(true)}
+            />
+            <AuthConceptsPreviewOverlay
+              isOpen={conceptsPreviewOpen}
+              initialMode="signup"
+              language={language}
+              onClose={() => setConceptsPreviewOpen(false)}
+            />
+          </>
+        )}
 
         {/* Dedicated scroll-aware footer band (Language & Steps 1..11) */}
         {renderFloatingBottomNavigation()}

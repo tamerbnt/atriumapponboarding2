@@ -938,58 +938,6 @@ html[data-atr-motion="off"] .onboarding-backdrop--light article[data-testid^="on
   }
 }
 
-@keyframes atrOnbBrandPetalIn {
-  0% {
-    opacity: 0;
-    transform: translate3d(var(--atr-px, 0px), var(--atr-py, 0px), 0) scale3d(0.88, 0.88, 1);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
-  }
-}
-
-@keyframes atrOnbBrandDiamondIn {
-  0% {
-    opacity: 0;
-    transform: scale3d(0.45, 0.45, 1) rotate(-45deg);
-  }
-  70% {
-    opacity: 1;
-    transform: scale3d(1.08, 1.08, 1) rotate(2deg);
-  }
-  100% {
-    opacity: 1;
-    transform: scale3d(1, 1, 1) rotate(0deg);
-  }
-}
-
-@keyframes atrOnbBrandDiamondBreath {
-  0%, 100% {
-    opacity: 0.92;
-    transform: scale3d(0.98, 0.98, 1);
-  }
-  50% {
-    opacity: 1;
-    transform: scale3d(1.04, 1.04, 1);
-  }
-}
-
-@keyframes atrOnbBrandStepGlint {
-  0% {
-    opacity: 0.9;
-    transform: scale3d(0.85, 0.85, 1) rotate(0deg);
-  }
-  50% {
-    opacity: 1;
-    transform: scale3d(1.25, 1.25, 1) rotate(45deg);
-  }
-  100% {
-    opacity: 0;
-    transform: scale3d(1.5, 1.5, 1) rotate(90deg);
-  }
-}
-
 @keyframes obGreetingSparkleFloat {
   0%, 100% {
     opacity: 0.38;
@@ -1053,33 +1001,6 @@ html[data-atr-motion="off"] .onboarding-backdrop--light article[data-testid^="on
   animation: atrDiamondHeartbeat var(--atr-sweep-dur, 1800ms) cubic-bezier(0.45, 0, 0.55, 1) 420ms infinite;
 }
 
-.atr-onb-brand-petal {
-  transform-origin: 0 0;
-  will-change: transform, opacity;
-  animation: atrOnbBrandPetalIn 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: var(--atr-asm-delay, 0ms);
-}
-
-.atr-onb-brand-diamond-in {
-  transform-origin: 0 0;
-  will-change: transform, opacity;
-  animation: atrOnbBrandDiamondIn 520ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
-}
-
-.atr-onb-brand-diamond {
-  transform-box: fill-box;
-  transform-origin: center;
-  will-change: transform, opacity;
-  animation: atrOnbBrandDiamondBreath 4200ms cubic-bezier(0.45, 0, 0.55, 1) 640ms infinite;
-}
-
-.atr-onb-brand-step-glint {
-  transform-box: fill-box;
-  transform-origin: center;
-  will-change: transform, opacity;
-  animation: atrOnbBrandStepGlint 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
 .atr-loader-overlay[data-paused="true"] .atr-loader-aura,
 .atr-loader-overlay[data-paused="true"] .atr-loader-petal-assemble,
 .atr-loader-overlay[data-paused="true"] .atr-loader-beam,
@@ -1106,24 +1027,17 @@ html[data-atr-motion="off"] .onboarding-backdrop--light article[data-testid^="on
   .atr-loader-rim,
   .atr-loader-diamond-wrap,
   .atr-loader-diamond,
-  .atr-onb-brand-petal,
-  .atr-onb-brand-diamond-in,
-  .atr-onb-brand-diamond,
-  .atr-onb-brand-step-glint,
   .ob-greeting-sparkle {
     animation: none !important;
   }
   .onb-cascade-item,
   .atr-loader-petal-assemble,
-  .atr-loader-diamond-wrap,
-  .atr-onb-brand-petal,
-  .atr-onb-brand-diamond-in {
+  .atr-loader-diamond-wrap {
     opacity: 1 !important;
     transform: none !important;
   }
   .atr-loader-beam,
-  .atr-loader-wash,
-  .atr-onb-brand-step-glint {
+  .atr-loader-wash {
     opacity: 0 !important;
   }
   .atr-loader-rim {
@@ -1140,26 +1054,19 @@ html[data-atr-motion="off"] .atr-loader-wash,
 html[data-atr-motion="off"] .atr-loader-rim,
 html[data-atr-motion="off"] .atr-loader-diamond-wrap,
 html[data-atr-motion="off"] .atr-loader-diamond,
-html[data-atr-motion="off"] .atr-onb-brand-petal,
-html[data-atr-motion="off"] .atr-onb-brand-diamond-in,
-html[data-atr-motion="off"] .atr-onb-brand-diamond,
-html[data-atr-motion="off"] .atr-onb-brand-step-glint,
 html[data-atr-motion="off"] .ob-greeting-sparkle {
   animation: none !important;
 }
 
 html[data-atr-motion="off"] .onb-cascade-item,
 html[data-atr-motion="off"] .atr-loader-petal-assemble,
-html[data-atr-motion="off"] .atr-loader-diamond-wrap,
-html[data-atr-motion="off"] .atr-onb-brand-petal,
-html[data-atr-motion="off"] .atr-onb-brand-diamond-in {
+html[data-atr-motion="off"] .atr-loader-diamond-wrap {
   opacity: 1 !important;
   transform: none !important;
 }
 
 html[data-atr-motion="off"] .atr-loader-beam,
-html[data-atr-motion="off"] .atr-loader-wash,
-html[data-atr-motion="off"] .atr-onb-brand-step-glint {
+html[data-atr-motion="off"] .atr-loader-wash {
   opacity: 0 !important;
 }
 

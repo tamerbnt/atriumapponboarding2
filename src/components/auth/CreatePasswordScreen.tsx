@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Globe } from 'lucide-react';
-import { AtriumLogo } from '@/atrium/core';
+import { AtriumInteractiveLogo } from './AtriumInteractiveLogo';
 import {
   cancelPasswordSetupAndSignOutAction,
   completeInitialPasswordSetupAction,
@@ -62,7 +62,7 @@ export const CreatePasswordScreen: React.FC = () => {
         aria-hidden="false"
         className="pointer-events-none fixed top-[clamp(18px,2.8dvh,30px)] left-1/2 -translate-x-1/2 z-30 hidden lg:flex items-center justify-center"
       >
-        <AtriumLogo variant="horizontal" tone="on-white" height={isCompactHeight ? 38 : 46} />
+        <AtriumInteractiveLogo height={isCompactHeight ? 38 : 46} />
       </div>
 
       <div className="relative z-10 flex-1 min-h-0 w-full flex flex-col">
@@ -81,7 +81,7 @@ export const CreatePasswordScreen: React.FC = () => {
                 {/* Top Row: Mobile Brand Anchor + Language Switcher */}
                 <div className="flex flex-col gap-[clamp(16px,2.2dvh,22px)] shrink-0">
                   <div className="flex lg:hidden items-center justify-center">
-                    <AtriumLogo variant="horizontal" tone="on-white" height={isCompactHeight ? 34 : 40} />
+                    <AtriumInteractiveLogo height={isCompactHeight ? 34 : 40} />
                   </div>
                   <div className="flex items-center justify-end gap-3">
                     <div className="relative z-30">
