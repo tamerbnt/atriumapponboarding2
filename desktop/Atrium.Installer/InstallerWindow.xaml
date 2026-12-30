@@ -1,0 +1,402 @@
+<Window x:Class="Atrium.Installer.InstallerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Atrium Setup"
+        Width="536"
+        Height="456"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="NoResize"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        Icon="Assets/atrium.ico"
+        KeyDown="Window_KeyDown">
+    <!-- Outer padding gives the ambient drop shadow room without clipping -->
+    <Grid Margin="28">
+        <Border Background="{StaticResource CardGradient}"
+                CornerRadius="24"
+                BorderBrush="{StaticResource CardBorder}"
+                BorderThickness="1"
+                MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+            <Border.Effect>
+                <DropShadowEffect Color="#141414"
+                                  BlurRadius="38"
+                                  ShadowDepth="12"
+                                  Direction="270"
+                                  Opacity="0.16" />
+            </Border.Effect>
+
+            <Grid Margin="28,18,28,26">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Top Chrome: quiet draggable area + minimal window controls -->
+                <Grid Grid.Row="0" Height="28">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" x:Name="HeaderBrand" Opacity="0">
+                        <Border Width="22" Height="22" CornerRadius="6" Background="{StaticResource Ink}">
+                            <Viewbox Width="13" Height="13">
+                                <Canvas Width="625" Height="625">
+                                    <Canvas Canvas.Left="312.5" Canvas.Top="312.5">
+                                        <Canvas.RenderTransform>
+                                            <ScaleTransform ScaleX="0.82" ScaleY="0.82" />
+                                        </Canvas.RenderTransform>
+                                        <Path Data="{StaticResource AtriumPetal1}" Fill="White" />
+                                        <Path Data="{StaticResource AtriumPetal2}" Fill="White" />
+                                        <Path Data="{StaticResource AtriumPetal3}" Fill="White" />
+                                        <Path Data="{StaticResource AtriumPetal4}" Fill="White" />
+                                        <Path Data="{StaticResource AtriumDiamond}" Fill="{StaticResource Accent}" />
+                                    </Canvas>
+                                </Canvas>
+                            </Viewbox>
+                        </Border>
+                        <TextBlock Text="Atrium" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Ink}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button Style="{StaticResource WindowCtrlBtn}" Click="MinimizeBtn_Click" ToolTip="Minimize">
+                            <Rectangle Width="10" Height="1.5" RadiusX="0.75" RadiusY="0.75" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                        </Button>
+                        <Button x:Name="CloseBtn" Style="{StaticResource WindowCloseBtn}" Margin="2,0,0,0" Click="CloseBtn_Click" ToolTip="Close">
+                            <Path Data="M0,0 L8,8 M8,0 L0,8" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="8" Height="8" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Step 1: Welcome (Serene, Apple-inspired center layout) -->
+                <StackPanel x:Name="StepWelcome"
+                            Grid.Row="1"
+                            VerticalAlignment="Center"
+                            HorizontalAlignment="Center"
+                            Width="360">
+                    <StackPanel.RenderTransform>
+                        <TranslateTransform x:Name="WelcomeTy" Y="0" />
+                    </StackPanel.RenderTransform>
+
+                    <!-- Official Atrium App Icon Badge -->
+                    <Border Width="76"
+                            Height="76"
+                            CornerRadius="20"
+                            Background="{StaticResource Ink}"
+                            HorizontalAlignment="Center"
+                            Margin="0,0,0,22">
+                        <Border.Effect>
+                            <DropShadowEffect Color="#141414" BlurRadius="22" ShadowDepth="8" Direction="270" Opacity="0.22" />
+                        </Border.Effect>
+                        <Viewbox Width="46" Height="46">
+                            <Canvas Width="625" Height="625">
+                                <Canvas Canvas.Left="312.5" Canvas.Top="312.5">
+                                    <Canvas.RenderTransform>
+                                        <ScaleTransform ScaleX="0.82" ScaleY="0.82" />
+                                    </Canvas.RenderTransform>
+                                    <Path Data="{StaticResource AtriumPetal1}" Fill="White" />
+                                    <Path Data="{StaticResource AtriumPetal2}" Fill="White" />
+                                    <Path Data="{StaticResource AtriumPetal3}" Fill="White" />
+                                    <Path Data="{StaticResource AtriumPetal4}" Fill="White" />
+                                    <Path Data="{StaticResource AtriumDiamond}" Fill="{StaticResource Accent}" />
+                                </Canvas>
+                            </Canvas>
+                        </Viewbox>
+                    </Border>
+
+                    <TextBlock Text="Atrium"
+                               FontSize="30"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource Ink}"
+                               HorizontalAlignment="Center"
+                               Margin="0,0,0,6" />
+
+                    <TextBlock Text="Desktop workspace for Windows"
+                               FontSize="14"
+                               Foreground="{StaticResource Muted}"
+                               HorizontalAlignment="Center" />
+
+                    <!-- Only shown if WebView2 Runtime is missing -->
+                    <Border x:Name="WebViewWarningCard"
+                            Background="{StaticResource WarnBg}"
+                            BorderBrush="{StaticResource WarnBorder}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="14,10"
+                            Margin="0,20,0,0"
+                            Visibility="Collapsed">
+                        <DockPanel LastChildFill="True">
+                            <Button DockPanel.Dock="Right"
+                                    Content="Get"
+                                    Style="{StaticResource AccentBtn}"
+                                    MinWidth="0"
+                                    Padding="14,6"
+                                    FontSize="12"
+                                    Margin="12,0,0,0"
+                                    Click="DownloadWebViewBtn_Click" />
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="WebView2 Runtime required" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource WarnFg}" />
+                                <TextBlock Text="Download Microsoft's free runtime to continue." FontSize="11.5" Foreground="{StaticResource Muted}" Margin="0,1,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Step 2: Customize / Install Options -->
+                <StackPanel x:Name="StepOptions"
+                            Grid.Row="1"
+                            VerticalAlignment="Center"
+                            Visibility="Collapsed">
+                    <StackPanel.RenderTransform>
+                        <TranslateTransform x:Name="OptionsTy" Y="0" />
+                    </StackPanel.RenderTransform>
+
+                    <TextBlock Text="Install options"
+                               FontSize="22"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource Ink}"
+                               Margin="0,0,0,20" />
+
+                    <TextBlock Text="Location"
+                               FontSize="12"
+                               FontWeight="Medium"
+                               Foreground="{StaticResource Muted}"
+                               Margin="0,0,0,7" />
+
+                    <Grid Margin="0,0,0,22">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0"
+                                Background="White"
+                                CornerRadius="10"
+                                BorderBrush="{StaticResource LineStrong}"
+                                BorderThickness="1"
+                                Padding="12,9">
+                            <TextBox x:Name="InstallPathBox"
+                                     BorderThickness="0"
+                                     Background="Transparent"
+                                     FontSize="12.5"
+                                     Foreground="{StaticResource Ink}"
+                                     VerticalContentAlignment="Center" />
+                        </Border>
+                        <Button Grid.Column="1"
+                                Content="Choose…"
+                                Style="{StaticResource SecondaryBtn}"
+                                Margin="8,0,0,0"
+                                Click="BrowseBtn_Click" />
+                    </Grid>
+
+                    <Border Background="White"
+                            CornerRadius="14"
+                            BorderBrush="{StaticResource Line}"
+                            BorderThickness="1"
+                            Padding="16,4">
+                        <StackPanel>
+                            <CheckBox x:Name="DesktopShortcutCheck"
+                                      Content="Desktop shortcut"
+                                      IsChecked="True"
+                                      Style="{StaticResource SwitchCheck}"
+                                      Padding="0,12" />
+                            <Rectangle Height="1" Fill="{StaticResource Line}" />
+                            <CheckBox x:Name="StartMenuShortcutCheck"
+                                      Content="Start Menu shortcut"
+                                      IsChecked="True"
+                                      Style="{StaticResource SwitchCheck}"
+                                      Padding="0,12" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Step 3: Installing -->
+                <StackPanel x:Name="StepInstalling"
+                            Grid.Row="1"
+                            VerticalAlignment="Center"
+                            HorizontalAlignment="Center"
+                            Width="340"
+                            Visibility="Collapsed">
+                    <StackPanel.RenderTransform>
+                        <TranslateTransform x:Name="InstallingTy" Y="0" />
+                    </StackPanel.RenderTransform>
+
+                    <Border x:Name="InstallingLogoBadge"
+                            Width="64"
+                            Height="64"
+                            CornerRadius="17"
+                            Background="{StaticResource Ink}"
+                            HorizontalAlignment="Center"
+                            Margin="0,0,0,22"
+                            RenderTransformOrigin="0.5,0.5">
+                        <Border.RenderTransform>
+                            <ScaleTransform x:Name="InstallingPulseScale" ScaleX="1" ScaleY="1" />
+                        </Border.RenderTransform>
+                        <Border.Effect>
+                            <DropShadowEffect Color="#141414" BlurRadius="20" ShadowDepth="6" Direction="270" Opacity="0.18" />
+                        </Border.Effect>
+                        <Viewbox Width="38" Height="38">
+                            <Canvas Width="625" Height="625">
+                                <Canvas Canvas.Left="312.5" Canvas.Top="312.5">
+                                    <Canvas.RenderTransform>
+                                        <ScaleTransform ScaleX="0.82" ScaleY="0.82" />
+                                    </Canvas.RenderTransform>
+                                    <Path Data="{StaticResource AtriumPetal1}" Fill="White" />
+                                    <Path Data="{StaticResource AtriumPetal2}" Fill="White" />
+                                    <Path Data="{StaticResource AtriumPetal3}" Fill="White" />
+                                    <Path Data="{StaticResource AtriumPetal4}" Fill="White" />
+                                    <Path Data="{StaticResource AtriumDiamond}" Fill="{StaticResource Accent}" />
+                                </Canvas>
+                            </Canvas>
+                        </Viewbox>
+                    </Border>
+
+                    <TextBlock Text="Installing Atrium…"
+                               FontSize="22"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource Ink}"
+                               HorizontalAlignment="Center"
+                               Margin="0,0,0,20" />
+
+                    <ProgressBar x:Name="InstallProgressBar"
+                                 Style="{StaticResource SlimProgressBar}"
+                                 Minimum="0"
+                                 Maximum="100"
+                                 Value="0"
+                                 Width="300" />
+
+                    <TextBlock x:Name="InstallStatusText"
+                               Text="Preparing…"
+                               FontSize="12.5"
+                               Foreground="{StaticResource Muted}"
+                               HorizontalAlignment="Center"
+                               Margin="0,12,0,0" />
+                </StackPanel>
+
+                <!-- Step 4: Done -->
+                <StackPanel x:Name="StepDone"
+                            Grid.Row="1"
+                            VerticalAlignment="Center"
+                            HorizontalAlignment="Center"
+                            Width="340"
+                            Visibility="Collapsed">
+                    <StackPanel.RenderTransform>
+                        <TranslateTransform x:Name="DoneTy" Y="0" />
+                    </StackPanel.RenderTransform>
+
+                    <Border Width="62"
+                            Height="62"
+                            CornerRadius="31"
+                            Background="{StaticResource SuccessBg}"
+                            HorizontalAlignment="Center"
+                            Margin="0,0,0,20">
+                        <Path Data="M4,13 L10,19 L22,7"
+                              Stroke="{StaticResource SuccessFg}"
+                              StrokeThickness="2.8"
+                              StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round"
+                              StrokeLineJoin="Round"
+                              Width="26"
+                              Height="26"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center" />
+                    </Border>
+
+                    <TextBlock Text="Atrium is ready"
+                               FontSize="26"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource Ink}"
+                               HorizontalAlignment="Center"
+                               Margin="0,0,0,22" />
+
+                    <Border Background="White"
+                            CornerRadius="13"
+                            BorderBrush="{StaticResource Line}"
+                            BorderThickness="1"
+                            Padding="16,11"
+                            Width="280">
+                        <CheckBox x:Name="LaunchAfterInstallCheck"
+                                  Content="Open Atrium now"
+                                  IsChecked="True"
+                                  Style="{StaticResource SwitchCheck}"
+                                  Checked="LaunchCheck_Changed"
+                                  Unchecked="LaunchCheck_Changed" />
+                    </Border>
+                </StackPanel>
+
+                <!-- Uninstall Mode -->
+                <StackPanel x:Name="StepUninstall"
+                            Grid.Row="1"
+                            VerticalAlignment="Center"
+                            HorizontalAlignment="Center"
+                            Width="340"
+                            Visibility="Collapsed">
+                    <StackPanel.RenderTransform>
+                        <TranslateTransform x:Name="UninstallTy" Y="0" />
+                    </StackPanel.RenderTransform>
+
+                    <Border Width="64"
+                            Height="64"
+                            CornerRadius="17"
+                            Background="{StaticResource Ink}"
+                            HorizontalAlignment="Center"
+                            Margin="0,0,0,18">
+                        <Viewbox Width="38" Height="38">
+                            <Canvas Width="625" Height="625">
+                                <Canvas Canvas.Left="312.5" Canvas.Top="312.5">
+                                    <Canvas.RenderTransform>
+                                        <ScaleTransform ScaleX="0.82" ScaleY="0.82" />
+                                    </Canvas.RenderTransform>
+                                    <Path Data="{StaticResource AtriumPetal1}" Fill="White" />
+                                    <Path Data="{StaticResource AtriumPetal2}" Fill="White" />
+                                    <Path Data="{StaticResource AtriumPetal3}" Fill="White" />
+                                    <Path Data="{StaticResource AtriumPetal4}" Fill="White" />
+                                    <Path Data="{StaticResource AtriumDiamond}" Fill="{StaticResource Accent}" />
+                                </Canvas>
+                            </Canvas>
+                        </Viewbox>
+                    </Border>
+
+                    <TextBlock Text="Uninstall Atrium"
+                               FontSize="24"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource Ink}"
+                               HorizontalAlignment="Center"
+                               Margin="0,0,0,6" />
+
+                    <TextBlock Text="Removes the app and shortcuts from this PC."
+                               FontSize="13.5"
+                               Foreground="{StaticResource Muted}"
+                               HorizontalAlignment="Center"
+                               Margin="0,0,0,20" />
+
+                    <Border Background="White"
+                            CornerRadius="13"
+                            BorderBrush="{StaticResource Line}"
+                            BorderThickness="1"
+                            Padding="16,11"
+                            Width="300">
+                        <CheckBox x:Name="RemoveLocalDataCheck"
+                                  Content="Delete offline cache &amp; session"
+                                  IsChecked="False"
+                                  Style="{StaticResource SwitchCheck}" />
+                    </Border>
+                </StackPanel>
+
+                <!-- Footer Controls -->
+                <Grid Grid.Row="2" Height="42">
+                    <Button x:Name="SecondaryActionBtn"
+                            Content="Customize…"
+                            Style="{StaticResource LinkBtn}"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center"
+                            Click="SecondaryActionBtn_Click" />
+
+                    <Button x:Name="PrimaryActionBtn"
+                            Content="Install"
+                            Style="{StaticResource PrimaryBtn}"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Click="PrimaryActionBtn_Click" />
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
