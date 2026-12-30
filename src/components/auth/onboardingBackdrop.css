@@ -155,7 +155,7 @@
 }
 
 .onboarding-title {
-  font-family: var(--font-display);
+  font-family: var(--auth-font-display);
   font-weight: 700;
   font-size: var(--ob-title-size);
   line-height: var(--ob-title-lh);
@@ -165,7 +165,7 @@
 }
 
 [dir="rtl"] .onboarding-title {
-  font-family: 'Cairo', var(--font-display);
+  font-family: var(--auth-font-display-ar);
   font-weight: 700;
   font-size: clamp(28px, min(5.8vw, 6dvh), 50px);
   letter-spacing: normal;
@@ -174,7 +174,7 @@
 }
 
 .onboarding-auth-title {
-  font-family: var(--font-display);
+  font-family: var(--auth-font-display);
   font-weight: 700;
   font-size: clamp(32px, min(3.8vw, 5.2dvh), 46px);
   line-height: 1.06;
@@ -184,7 +184,7 @@
 }
 
 [dir="rtl"] .onboarding-auth-title {
-  font-family: 'Cairo', var(--font-display);
+  font-family: var(--auth-font-display-ar);
   font-weight: 700;
   font-size: clamp(26px, min(3.4vw, 4.4dvh), 38px);
   letter-spacing: normal;
@@ -1244,10 +1244,10 @@ html[data-atr-motion="off"] .atr-loader-rim {
   }
 }
 
-/* Display headline optical discipline inside monochrome onboarding (Allo sentence case) */
+/* Display headline optical discipline inside monochrome onboarding */
 .onb-pure-white-shell .onboarding-title {
-  font-family: var(--font-sans);
-  font-weight: 600;
+  font-family: var(--auth-font-display);
+  font-weight: 700;
   font-size: clamp(24px, 2.6vw, 32px);
   line-height: 1.16;
   letter-spacing: -0.025em;
@@ -1258,8 +1258,8 @@ html[data-atr-motion="off"] .atr-loader-rim {
 
 [dir="rtl"] .onb-pure-white-shell .onboarding-title,
 .onb-pure-white-shell[dir="rtl"] .onboarding-title {
-  font-family: 'Cairo', var(--font-sans);
-  font-weight: 600;
+  font-family: var(--auth-font-display-ar);
+  font-weight: 700;
   font-size: clamp(23px, 2.4vw, 30px);
   line-height: 1.32;
   letter-spacing: 0;
@@ -1267,8 +1267,8 @@ html[data-atr-motion="off"] .atr-loader-rim {
 }
 
 .onb-pure-white-shell .onboarding-auth-title {
-  font-family: var(--font-sans);
-  font-weight: 600;
+  font-family: var(--auth-font-display);
+  font-weight: 700;
   font-size: clamp(24px, 2.6vw, 32px);
   line-height: 1.16;
   letter-spacing: -0.025em;
@@ -1279,8 +1279,8 @@ html[data-atr-motion="off"] .atr-loader-rim {
 
 [dir="rtl"] .onb-pure-white-shell .onboarding-auth-title,
 .onb-pure-white-shell[dir="rtl"] .onboarding-auth-title {
-  font-family: 'Cairo', var(--font-sans);
-  font-weight: 600;
+  font-family: var(--auth-font-display-ar);
+  font-weight: 700;
   font-size: clamp(23px, 2.4vw, 30px);
   line-height: 1.32;
   letter-spacing: 0;
@@ -1415,7 +1415,7 @@ html[data-atr-motion="off"] .atr-loader-rim {
 .onb-row-label {
   flex: 1 1 0%;
   min-width: 0;
-  font-family: var(--font-sans);
+  font-family: var(--auth-font-body);
   font-size: 16px;
   line-height: 22px;
   letter-spacing: -0.01em;
@@ -1617,7 +1617,7 @@ input:focus-visible + .onb-checkbox {
 }
 
 .onb-form-label {
-  font-family: var(--font-sans);
+  font-family: var(--auth-font-body);
   font-size: 15px;
   line-height: 20px;
   letter-spacing: -0.008em;
@@ -1651,7 +1651,7 @@ input:focus-visible + .onb-checkbox {
   box-shadow: none;
   outline: none;
   padding: 0;
-  font-family: var(--font-sans);
+  font-family: var(--auth-font-body);
   font-size: 16px;
   line-height: 22px;
   letter-spacing: -0.01em;
@@ -1731,7 +1731,7 @@ input:focus-visible + .onb-checkbox {
   border: 0;
   background: transparent;
   color: var(--onb-ink-muted);
-  font-family: var(--font-sans);
+  font-family: var(--auth-font-body);
   font-size: 14px;
   line-height: 1;
   letter-spacing: -0.005em;
@@ -1768,7 +1768,7 @@ input:focus-visible + .onb-checkbox {
   border: 0;
   background-color: var(--onb-ink);
   color: #FFFFFF;
-  font-family: var(--font-sans);
+  font-family: var(--auth-font-body);
   font-size: 15px;
   line-height: 1;
   letter-spacing: -0.005em;
@@ -1819,7 +1819,7 @@ input:focus-visible + .onb-checkbox {
   border: 1px solid var(--onb-border);
   background-color: var(--onb-surface);
   color: var(--onb-ink);
-  font-family: var(--font-sans);
+  font-family: var(--auth-font-body);
   font-size: 14px;
   line-height: 1;
   letter-spacing: -0.005em;
@@ -1859,7 +1859,7 @@ input:focus-visible + .onb-checkbox {
   border: 0;
   background: transparent;
   color: var(--onb-ink-muted);
-  font-family: var(--font-sans);
+  font-family: var(--auth-font-body);
   font-size: 14px;
   line-height: 1;
   letter-spacing: -0.005em;
@@ -2053,7 +2053,7 @@ input:focus-visible + .onb-checkbox {
   border-radius: 9px;
   background: transparent;
   color: var(--onb-ink);
-  font-family: var(--font-sans);
+  font-family: var(--auth-font-body);
   font-size: 14px;
   line-height: 20px;
   font-weight: 400;
@@ -2089,12 +2089,12 @@ input:focus-visible + .onb-checkbox {
   border: 1px solid var(--onb-border);
   border-radius: 20px;
   box-shadow: 0 24px 64px rgba(20, 17, 15, 0.12), 0 4px 14px rgba(20, 17, 15, 0.04);
-  font-family: var(--font-sans);
+  font-family: var(--auth-font-body);
 }
 
 .onb-modal-title {
-  font-family: var(--font-sans);
-  font-weight: 600;
+  font-family: var(--auth-font-display);
+  font-weight: 700;
   font-size: clamp(19px, 2vw, 22px);
   line-height: 1.24;
   letter-spacing: -0.02em;
@@ -2105,8 +2105,8 @@ input:focus-visible + .onb-checkbox {
 
 [dir="rtl"] .onb-modal-title,
 .onb-modal-surface[dir="rtl"] .onb-modal-title {
-  font-family: 'Cairo', var(--font-sans);
-  font-weight: 600;
+  font-family: var(--auth-font-display-ar);
+  font-weight: 700;
   font-size: clamp(19px, 1.9vw, 22px);
   line-height: 1.34;
   letter-spacing: 0;
@@ -2114,7 +2114,7 @@ input:focus-visible + .onb-checkbox {
 }
 
 .onb-modal-stat {
-  font-family: var(--font-sans);
+  font-family: var(--auth-font-body);
   font-weight: 600;
   font-size: 28px;
   line-height: 1.08;
@@ -2125,7 +2125,7 @@ input:focus-visible + .onb-checkbox {
 
 [dir="rtl"] .onb-modal-stat,
 .onb-modal-surface[dir="rtl"] .onb-modal-stat {
-  font-family: 'Cairo', var(--font-sans);
+  font-family: var(--auth-font-body-ar);
   letter-spacing: 0;
 }
 

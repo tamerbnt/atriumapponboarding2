@@ -46,7 +46,7 @@ export const OnboardingLanguageStep: React.FC<OnboardingLanguageStepProps> = ({
               <span
                 className="text-[17px] leading-[22px] block"
                 style={{
-                  fontFamily: opt.code === 'ar' ? "'Cairo', var(--font-sans)" : 'var(--font-sans)',
+                  fontFamily: opt.code === 'ar' ? 'var(--auth-font-body-ar)' : 'var(--auth-font-body)',
                   letterSpacing: opt.code === 'ar' ? '0' : '-0.012em',
                 }}
               >

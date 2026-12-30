@@ -47,19 +47,38 @@
 }
 
 .onboarding-backdrop,
+.onb-pure-white-shell,
+.onb-modal-surface,
 [data-auth-font-scope='true'] {
   --font-ui: var(--auth-font-body);
+  --font-sans: var(--auth-font-body);
+  --font-display: var(--auth-font-display);
+  --font-mono: var(--auth-font-mono);
   font-family: var(--auth-font-body);
+  font-feature-settings: normal;
 }
 .onboarding-backdrop[dir='rtl'],
+.onb-pure-white-shell[dir='rtl'],
+.onb-modal-surface[dir='rtl'],
 [data-auth-font-scope='true'][dir='rtl'] {
   --font-ui: var(--auth-font-body-ar);
+  --font-sans: var(--auth-font-body-ar);
+  --font-display: var(--auth-font-display-ar);
+  --font-mono: var(--auth-font-mono);
   font-family: var(--auth-font-body-ar);
+  font-feature-settings: normal;
 }
 .onboarding-backdrop h1,
 .onboarding-backdrop h2,
 .onboarding-backdrop h3,
 .onboarding-backdrop .onboarding-auth-title,
+.onb-pure-white-shell h1,
+.onb-pure-white-shell h2,
+.onb-pure-white-shell h3,
+.onb-pure-white-shell .onboarding-auth-title,
+.onb-modal-surface h1,
+.onb-modal-surface h2,
+.onb-modal-surface h3,
 [data-auth-font-scope='true'] h1,
 [data-auth-font-scope='true'] h2,
 [data-auth-font-scope='true'] h3 {
@@ -69,10 +88,429 @@
 .onboarding-backdrop[dir='rtl'] h2,
 .onboarding-backdrop[dir='rtl'] h3,
 .onboarding-backdrop[dir='rtl'] .onboarding-auth-title,
+.onb-pure-white-shell[dir='rtl'] h1,
+.onb-pure-white-shell[dir='rtl'] h2,
+.onb-pure-white-shell[dir='rtl'] h3,
+.onb-pure-white-shell[dir='rtl'] .onboarding-auth-title,
+.onb-modal-surface[dir='rtl'] h1,
+.onb-modal-surface[dir='rtl'] h2,
+.onb-modal-surface[dir='rtl'] h3,
 [data-auth-font-scope='true'][dir='rtl'] h1,
 [data-auth-font-scope='true'][dir='rtl'] h2,
 [data-auth-font-scope='true'][dir='rtl'] h3 {
   font-family: var(--auth-font-display-ar);
+}
+
+/* Shared motion engine tokens: columns, dock tiles, scrim, and drop-up sheet move as one instrument */
+:root {
+  --atrium-col-dur: 0.36s;
+  --atrium-col-ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Expanding 3-column accordion inside feature card */
+.cols {
+  display: flex;
+  gap: 8px;
+  height: 260px;
+  container-type: inline-size;
+}
+.cols button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.sub {
+  flex: 1;
+  min-width: 56px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--f) 10%, var(--c));
+  transition: flex var(--atrium-col-dur) var(--atrium-col-ease);
+}
+.sub > button {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  writing-mode: vertical-rl;
+  text-align: left;
+  padding: 20px 16px;
+  font-size: 18px;
+}
+.sub > div {
+  display: none;
+}
+.sub.on {
+  flex: 6;
+  padding: 20px;
+  background: #fff;
+  color: #15110f;
+}
+.sub.on > button {
+  flex: none;
+  display: block;
+  width: auto;
+  align-self: flex-start;
+  writing-mode: horizontal-tb;
+  padding: 0;
+  font-size: 21px;
+  font-weight: 600;
+}
+.sub.on > div {
+  display: block;
+  margin-top: auto;
+  width: calc(72cqw - 42px);
+}
+.sub strong {
+  display: block;
+  font-size: 40px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.sub .info p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.38;
+}
+.sub ol {
+  display: none;
+  list-style: decimal;
+  margin: 0;
+  padding-left: 20px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.sub ol li + li {
+  margin-top: 4px;
+}
+.sub.steps ol {
+  display: block;
+}
+.sub.steps .info {
+  display: none;
+}
+.how {
+  text-decoration: underline;
+  margin-top: 8px;
+  font-size: 14px;
+}
+.cols .how {
+  padding: 0;
+}
+.cols button:focus-visible {
+  outline: 3px solid #b93c19;
+  outline-offset: -3px;
+}
+@media (hover: hover) {
+  .sub:not(.on):hover {
+    flex-grow: 1.25;
+  }
+}
+@media (max-width: 700px) {
+  .cols {
+    flex-direction: column;
+    height: auto;
+  }
+  .sub {
+    flex: none;
+    min-height: 48px;
+  }
+  .sub.on {
+    flex: none;
+    min-height: 190px;
+  }
+  .sub > button {
+    writing-mode: horizontal-tb;
+  }
+  .sub.on > div {
+    width: auto;
+  }
+}
+
+/* 16-column expanding vertical spine showcase (same motion engine as .cols) */
+.cols.cols-16 {
+  gap: 5px;
+  height: 260px;
+}
+.cols.cols-16 .sub {
+  min-width: 32px;
+  border-radius: 12px;
+}
+.cols.cols-16 .sub > button {
+  padding: 14px 6px;
+  font-size: 12.5px;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cols.cols-16 .sub.on {
+  flex: 15;
+  padding: 18px 20px;
+  border-radius: 16px;
+}
+.cols.cols-16 .sub.on > button {
+  padding: 0;
+  font-size: 18px;
+  font-weight: 600;
+  white-space: normal;
+  overflow: visible;
+}
+.cols.cols-16 .sub.on > div {
+  width: calc(46cqw - 32px);
+  max-width: 620px;
+}
+.cols.cols-16 .sub strong {
+  font-size: clamp(24px, 2.3vw, 32px);
+  line-height: 1.08;
+}
+.cols.cols-16 .sub .info p {
+  font-size: 13.5px;
+  line-height: 1.38;
+}
+.cols.cols-16 .sub ol {
+  font-size: 13.5px;
+  line-height: 1.38;
+}
+@media (hover: hover) {
+  .cols.cols-16 .sub:not(.on):hover {
+    flex-grow: 1.8;
+  }
+}
+@media (max-width: 900px) {
+  .cols.cols-16 {
+    flex-direction: column;
+    height: auto;
+    max-height: 280px;
+    overflow-y: auto;
+    padding-inline-end: 2px;
+  }
+  .cols.cols-16 .sub {
+    flex: none;
+    min-height: 40px;
+  }
+  .cols.cols-16 .sub.on {
+    flex: none;
+    min-height: 182px;
+  }
+  .cols.cols-16 .sub > button {
+    writing-mode: horizontal-tb;
+    padding: 10px 14px;
+    font-size: 13.5px;
+  }
+  .cols.cols-16 .sub.on > div {
+    width: auto;
+    max-width: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sub {
+    transition: none;
+  }
+}
+
+/* Floating drop-up card & scrim — exact same CSS compositor motion engine as .cols */
+.atrium-dock-scrim {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  will-change: opacity;
+  transition:
+    opacity var(--atrium-col-dur) var(--atrium-col-ease),
+    visibility 0s linear var(--atrium-col-dur);
+}
+
+.atrium-dock-scrim[data-open='true'] {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    opacity var(--atrium-col-dur) var(--atrium-col-ease),
+    visibility 0s linear 0s;
+}
+
+.atrium-dock-sheet-shell {
+  opacity: 0;
+  transform: translate3d(0, 26px, 0) scale(0.985);
+  transform-origin: center bottom;
+  visibility: hidden;
+  pointer-events: none;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  transition:
+    transform var(--atrium-col-dur) var(--atrium-col-ease),
+    opacity 0.24s var(--atrium-col-ease),
+    visibility 0s linear var(--atrium-col-dur);
+}
+
+.atrium-dock-sheet-shell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--r-panel, 24px);
+  box-shadow: 0 24px 60px rgba(13, 11, 9, 0.14), 0 6px 20px rgba(13, 11, 9, 0.06);
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+  transition: opacity var(--atrium-col-dur) var(--atrium-col-ease);
+}
+
+.atrium-dock-sheet-shell[data-open='true'] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    transform var(--atrium-col-dur) var(--atrium-col-ease),
+    opacity 0.28s var(--atrium-col-ease),
+    visibility 0s linear 0s;
+}
+
+.atrium-dock-sheet-shell[data-open='true']::before {
+  opacity: 1;
+}
+
+.atrium-dock-sheet-card {
+  contain: layout paint;
+  border-radius: var(--r-panel, 24px);
+  transition: none;
+}
+
+.atrium-dock-sheet-shell[data-switching='true'] .atrium-dock-sheet-card {
+  transition:
+    background-color var(--atrium-col-dur) var(--atrium-col-ease),
+    color 0.24s var(--atrium-col-ease),
+    border-color var(--atrium-col-dur) var(--atrium-col-ease);
+}
+
+.atrium-dock-sheet-body {
+  transform: translate3d(0, 10px, 0);
+  will-change: transform;
+  transition: transform var(--atrium-col-dur) var(--atrium-col-ease);
+}
+
+.atrium-dock-sheet-shell[data-open='true'] .atrium-dock-sheet-body {
+  transform: translate3d(0, 0, 0);
+  transition: transform var(--atrium-col-dur) var(--atrium-col-ease) 0.02s;
+}
+
+@keyframes atrium-chapter-in-next {
+  from {
+    opacity: 0;
+    transform: translate3d(18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes atrium-chapter-in-prev {
+  from {
+    opacity: 0;
+    transform: translate3d(-18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.atrium-chapter-enter[data-dir='next'] {
+  animation: atrium-chapter-in-next var(--atrium-col-dur) var(--atrium-col-ease) both;
+}
+
+.atrium-chapter-enter[data-dir='prev'] {
+  animation: atrium-chapter-in-prev var(--atrium-col-dur) var(--atrium-col-ease) both;
+}
+
+/* Floating bottom dock tiles (non-resizing hover, growth strictly on selection via pure CSS) */
+.atrium-dock-tile {
+  --sq-stroke: transparent;
+  contain: layout style;
+  box-shadow: 0 2px 10px rgba(13, 11, 9, 0.06);
+  transition:
+    flex-grow var(--atrium-col-dur) var(--atrium-col-ease),
+    transform 0.16s var(--atrium-col-ease),
+    box-shadow var(--atrium-col-dur) var(--atrium-col-ease);
+}
+
+.atrium-dock-tile[data-active='true'] {
+  box-shadow: 0 10px 26px rgba(13, 11, 9, 0.12), 0 2px 8px rgba(13, 11, 9, 0.05);
+}
+
+.atrium-dock-tile:active {
+  transform: scale(0.985);
+}
+
+.atrium-dock-tile[data-active='false'][data-dark='false']:hover {
+  background-image: linear-gradient(rgba(13, 11, 9, 0.06), rgba(13, 11, 9, 0.06));
+  --sq-stroke: rgba(13, 11, 9, 0.18);
+}
+
+.atrium-dock-tile[data-active='false'][data-dark='true']:hover {
+  background-image: linear-gradient(rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.11));
+  --sq-stroke: rgba(255, 255, 255, 0.30);
+}
+
+.atrium-dock-arrow {
+  transition: transform 0.22s var(--atrium-col-ease);
+}
+
+.atrium-dock-tile:hover .atrium-dock-arrow {
+  transform: translate(2px, -2px);
+}
+
+[dir='rtl'] .atrium-dock-tile:hover .atrium-dock-arrow {
+  transform: translate(-2px, -2px);
+}
+
+.atrium-dock-dot {
+  transition:
+    opacity 0.22s var(--atrium-col-ease),
+    transform var(--atrium-col-dur) var(--atrium-col-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atrium-dock-scrim,
+  .atrium-dock-sheet-shell,
+  .atrium-dock-sheet-shell::before,
+  .atrium-dock-sheet-card,
+  .atrium-dock-sheet-body,
+  .atrium-dock-tile,
+  .atrium-dock-arrow,
+  .atrium-dock-dot {
+    transition: none !important;
+  }
+  .atrium-chapter-enter[data-dir='next'],
+  .atrium-chapter-enter[data-dir='prev'] {
+    animation: none !important;
+  }
+  .atrium-dock-tile:active {
+    transform: none;
+  }
+}
+
+html[data-atr-motion='off'] .sub,
+html[data-atr-motion='off'] .atrium-dock-scrim,
+html[data-atr-motion='off'] .atrium-dock-sheet-shell,
+html[data-atr-motion='off'] .atrium-dock-sheet-shell::before,
+html[data-atr-motion='off'] .atrium-dock-sheet-card,
+html[data-atr-motion='off'] .atrium-dock-sheet-body,
+html[data-atr-motion='off'] .atrium-dock-tile,
+html[data-atr-motion='off'] .atrium-dock-arrow,
+html[data-atr-motion='off'] .atrium-dock-dot {
+  transition: none !important;
+}
+html[data-atr-motion='off'] .atrium-chapter-enter[data-dir='next'],
+html[data-atr-motion='off'] .atrium-chapter-enter[data-dir='prev'] {
+  animation: none !important;
 }
 
 /* Global Instant Mode CSS Enforcement Layer — snaps transitions/animations to 0ms while preserving loading indicators */

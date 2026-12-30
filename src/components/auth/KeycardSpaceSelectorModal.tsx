@@ -336,7 +336,7 @@ export const KeycardSpaceSelectorModal: React.FC<KeycardSpaceSelectorModalProps>
               backgroundColor: '#F1ECE6',
               backgroundImage:
                 'radial-gradient(circle at 50% 0%, rgba(255,255,255,0.68) 0%, rgba(241,236,230,0) 65%)',
-              fontFamily: isRtl ? "'Cairo', var(--font-ui)" : 'var(--font-ui)',
+              fontFamily: isRtl ? 'var(--auth-font-body-ar)' : 'var(--auth-font-body)',
             }}
             className="relative w-full max-w-[920px] rounded-[24px] border border-[#17130F]/10 shadow-[0_32px_90px_-24px_rgba(12,10,8,0.52)] text-[#17130F] overflow-hidden flex flex-col"
           >

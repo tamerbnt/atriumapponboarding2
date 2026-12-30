@@ -1,5 +1,4 @@
 import React from 'react';
-import { ThermalGradientCanvas } from './ThermalGradientCanvas';
 import './onboardingBackdrop.css';
 
 /**
@@ -74,7 +73,6 @@ export const OnboardingBackdrop: React.FC<OnboardingBackdropProps> = ({
       dir={dir}
     >
       <div className="onboarding-layer-base" aria-hidden="true" />
-      <ThermalGradientCanvas stageMode={stageMode} variant={variant} dir="ltr" calmChroma={calmChroma} />
       <div className="onboarding-layer-veil pointer-events-none" aria-hidden="true" />
       <div className="onboarding-backdrop-content">{children}</div>
     </div>

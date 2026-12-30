@@ -134,7 +134,7 @@ import { KineticModalShell } from '../ui/kinetic/KineticModalShell';
 import { AtriumBrandMark } from '../modals/DesktopUpgradeModal';
 import { resolveTransitionOrigin } from '../../utils/themeTransition';
 import { OnboardingColumnStage, type OnboardingColumnStageHandle } from './OnboardingColumnStage';
-import { ThermalGradientCanvas } from './ThermalGradientCanvas';
+import { AuthValueDock } from './AuthValueDock';
 import { OnboardingEmailVerifyStep } from './OnboardingEmailVerifyStep';
 import { OnboardingLanguageStep } from './OnboardingLanguageStep';
 import { OnboardingPasswordStep } from './OnboardingPasswordStep';
@@ -675,21 +675,6 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     if (logicalBallStage === prevStage) return;
     setColumnStep((col) => (logicalBallStage > prevStage ? col + 1 : Math.max(0, col - 1)));
   }, [isAuthStage, logicalBallStage]);
-  const [isThermalPaused, setIsThermalPaused] = useState<boolean>(!isAuthStage);
-  const isAuthStageRef = useRef(isAuthStage);
-  isAuthStageRef.current = isAuthStage;
-  const handleThermalExitComplete = useCallback(() => {
-    if (!isAuthStageRef.current) setIsThermalPaused(true);
-  }, []);
-  useEffect(() => {
-    if (isAuthStage) {
-      setIsThermalPaused(false);
-      return;
-    }
-    if (isReducedMotion) {
-      setIsThermalPaused(true);
-    }
-  }, [isAuthStage, isReducedMotion]);
   const returnToAuthWithColumnTransition = () => {
     if (onRequestBackToAuth) {
       onRequestBackToAuth(() => {
@@ -3191,46 +3176,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       dir="ltr"
       className="onboarding-backdrop onboarding-backdrop--light onb-pure-white-shell selection:bg-[var(--pri)] selection:text-[var(--on-pri)]"
     >
-      {/* Persistent whisper-soft warm ambient edge glow behind Column 0 (zero GPU loop) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-0"
-        style={{
-          backgroundImage:
-            'radial-gradient(ellipse 46% 58% at 4% 82%, rgba(244, 81, 30, 0.13) 0%, rgba(255, 160, 118, 0.07) 38%, rgba(250, 249, 247, 0) 76%), radial-gradient(ellipse 34% 38% at 96% 6%, rgba(255, 150, 102, 0.05) 0%, rgba(250, 249, 247, 0) 70%)',
-          opacity: isAuthStage || isLaunchingToDashboard ? 0 : 1,
-          transition: isReducedMotion || isAuthStage
-            ? 'none'
-            : isLaunchingToDashboard
-            ? 'opacity 720ms cubic-bezier(0.22, 1, 0.36, 1)'
-            : 'opacity 1150ms cubic-bezier(0.22, 1, 0.36, 1) 700ms',
-        }}
-      />
-
-      {/* Shared WebGL Thermal Gradient Backdrop — parts on login exit, returns softly in reverse for the finale */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-0"
-        style={{
-          opacity: isThermalPaused || isLaunchingToDashboard ? 0 : 1,
-          transition: isReducedMotion || isAuthStage
-            ? 'none'
-            : 'opacity 420ms ease-out',
-        }}
-      >
-        <ThermalGradientCanvas
-          stageMode="auth"
-          variant="light"
-          dir="ltr"
-          exiting={!isAuthStage}
-          returning={false}
-          returnTargetExit={0.0}
-          calmChroma={0}
-          driftScale={isAuthStage ? 1 : 0.5}
-          paused={isThermalPaused || isLaunchingToDashboard || Boolean(activeDetailsCategory)}
-          onExitComplete={handleThermalExitComplete}
-        />
-      </div>
+      {/* Pure solid #FFFFFF background — zero gradient behind Sign-Up and Onboarding */}
 
       {/* Mobile Compact Top Stage (< lg) — kept at fixed 184px to avoid ResizeObserver reallocations during ball launch */}
       {!isDesktopStage && (
@@ -3335,7 +3281,22 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
             : 'transition-opacity duration-[650ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
         }`}
       >
-        <div className="relative flex-1 min-h-0 flex flex-col">
+        <AuthValueDock
+          language={language}
+          enabled={isAuthStage}
+          primaryCtaLabel={
+            onSwitchToLogin
+              ? isAr
+                ? 'تسجيل الدخول'
+                : isFr
+                ? 'Se connecter'
+                : 'Sign in'
+              : undefined
+          }
+          onPrimaryCta={
+            onSwitchToLogin ? () => onSwitchToLogin(email.trim() || undefined) : undefined
+          }
+        >
         <main
           ref={mainScrollRef}
           data-has-bottom-fade={!isAuthStage && hasFooterScrollEdge ? 'true' : 'false'}
@@ -3437,7 +3398,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                       style={{
                         '--cascade-idx': 0,
                         '--cascade-step': '24ms',
-                        fontFamily: "'Allo', var(--font-sans)",
+                        fontFamily: 'var(--auth-font-body)',
                       } as React.CSSProperties}
                       className="onb-cascade-item onb-cascade-monogram w-[58px] h-[58px] rounded-full bg-[#FFFFFF] border border-[var(--onb-hairline)] flex items-center justify-center text-[20px] font-semibold tracking-[-0.02em] text-[var(--onb-ink)]"
                       aria-hidden="true"
@@ -3907,6 +3868,13 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
 
                 {/* Inline Auth CTA */}
                 {renderStep0BottomNavigation()}
+                <p className="text-[13.5px] leading-[1.4] text-[#4E4A46] text-center">
+                  {isAr
+                    ? 'اكتشف أتريوم عبر البطاقات أدناه.'
+                    : isFr
+                    ? 'Découvrez Atrium avec les tuiles ci-dessous.'
+                    : 'Discover Atrium with the tiles below.'}
+                </p>
               </div>
               )}
               </div>
@@ -5300,7 +5268,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
               className="!bottom-3 z-30"
             />
           )}
-        </div>
+        </AuthValueDock>
 
         {/* Dedicated scroll-aware footer band (Language & Steps 1..11) */}
         {renderFloatingBottomNavigation()}
@@ -5398,7 +5366,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
           dir={isAr ? 'rtl' : 'ltr'}
           style={{
             backgroundColor: '#FFFFFF',
-            fontFamily: isAr ? "'Cairo', var(--font-ui)" : 'var(--font-ui)',
+            fontFamily: isAr ? 'var(--auth-font-body-ar)' : 'var(--auth-font-body)',
           }}
           className="relative w-full rounded-[24px] border border-[rgba(20,17,15,0.08)] p-7 sm:p-8 text-[#14110F] shadow-[0_32px_80px_-20px_rgba(20,17,15,0.22),0_6px_20px_-6px_rgba(20,17,15,0.07)] flex flex-col gap-6 antialiased"
         >
@@ -5427,10 +5395,10 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
             <h2
               id="signup-referral-title"
               style={{
-                fontFamily: isAr ? "'Cairo', var(--font-ui)" : 'var(--font-ui)',
+                fontFamily: isAr ? 'var(--auth-font-display-ar)' : 'var(--auth-font-display)',
                 textWrap: 'balance',
               }}
-              className="normal-case text-[22px] sm:text-[24px] leading-[1.2] font-semibold tracking-[-0.016em] rtl:tracking-normal text-[#14110F]"
+              className="normal-case text-[22px] sm:text-[24px] leading-[1.2] font-bold tracking-[-0.016em] rtl:tracking-normal text-[#14110F]"
             >
               {manualReferralFeedback === 'ok' && validReferralCode
                 ? isAr

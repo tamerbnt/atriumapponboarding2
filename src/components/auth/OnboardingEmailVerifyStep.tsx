@@ -280,7 +280,7 @@ export const OnboardingEmailVerifyStep: React.FC<OnboardingEmailVerifyStepProps>
                   ? 'border border-[var(--onb-ink)]'
                   : 'border border-[var(--onb-hairline)] focus:border-[var(--onb-ink)]'
               }`}
-              style={{ fontFamily: "'Allo', var(--font-sans)" }}
+              style={{ fontFamily: 'var(--auth-font-body)' }}
             />
           );
         })}

@@ -37,7 +37,7 @@ import { AtriumLogo } from '@/atrium/core';
 import { KineticModalShell } from '../ui/kinetic/KineticModalShell';
 import { OnboardingBackdrop } from './OnboardingBackdrop';
 import { LoginSpaceSelectorModal } from './LoginSpaceSelectorModal';
-import { AuthRedesignPreview } from './AuthRedesignPreview';
+import { AuthValueDock } from './AuthValueDock';
 import { OnbFormRow, OnbNoticeRow, OnbRowGroup } from './OnboardingRowSystem';
 import { AtriumBrandMark } from '../modals/DesktopUpgradeModal';
 
@@ -178,7 +178,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   } | null>(null);
   const [isEnteringSpace, setIsEnteringSpace] = useState(false);
   const [spacePickError, setSpacePickError] = useState<string | null>(null);
-  const [redesignPreviewOpen, setRedesignPreviewOpen] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -1035,7 +1034,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         </a>
       </div>
 
-      <div className="relative z-10 flex-1 min-h-0 w-full flex flex-col">
+      <AuthValueDock
+        language={language}
+        primaryCtaLabel={isAr ? 'إنشاء حساب' : isFr ? 'S’inscrire' : 'Sign up'}
+        onPrimaryCta={onStartOnboarding}
+      >
         <main
           className={`relative w-full max-w-[1520px] mx-auto px-[clamp(16px,3vw,44px)] pt-[clamp(16px,2.5dvh,28px)] lg:pt-[clamp(76px,10dvh,96px)] ${
             !isTightHeight ? 'pb-[clamp(8px,1.5dvh,20px)] overflow-y-auto' : 'pb-[32px] overflow-y-auto'
@@ -1450,38 +1453,28 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 {/* Bottom Links matching Step 0 quiet monochrome footer */}
                 <div
                   style={{ '--cascade-idx': 6, '--cascade-step': '24ms' } as React.CSSProperties}
-                  className="onb-cascade-item pt-3 flex flex-col gap-3 shrink-0 w-full"
+                  className="onb-cascade-item pt-3 flex flex-col items-center gap-3 shrink-0 w-full"
                 >
-                  <div className="flex flex-wrap items-center justify-center gap-3 w-full">
-                    <button
-                      type="button"
-                      onClick={onStartOnboarding}
-                      className="text-[14px] leading-[20px] font-medium text-[var(--onb-ink)] hover:underline transition-colors cursor-pointer shrink-0"
-                    >
-                      {isAr ? 'إنشاء مساحة عمل' : isFr ? 'Créer un espace' : 'Create a workspace'}
-                    </button>
-                    <span aria-hidden="true" className="text-[var(--onb-ink-muted)]/50 select-none">
-                      ·
-                    </span>
-                    <button
-                      type="button"
-                      data-testid="preview-auth-redesign-btn"
-                      onClick={() => setRedesignPreviewOpen(true)}
-                      className="text-[14px] leading-[20px] font-medium text-[var(--onb-ink-muted)] hover:text-[var(--onb-ink)] hover:underline transition-colors cursor-pointer shrink-0 whitespace-nowrap"
-                    >
-                      {isAr
-                        ? 'معاينة التصميم الجديد'
-                        : isFr
-                        ? 'Aperçu du nouveau design'
-                        : 'Preview new design'}
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={onStartOnboarding}
+                    className="text-[14px] leading-[20px] font-medium text-[var(--onb-ink)] hover:underline transition-colors cursor-pointer shrink-0"
+                  >
+                    {isAr ? 'إنشاء مساحة عمل' : isFr ? 'Créer un espace' : 'Create a workspace'}
+                  </button>
+                  <p className="text-[13.5px] leading-[1.4] text-[#4E4A46] text-center">
+                    {isAr
+                      ? 'اكتشف أتريوم عبر البطاقات أدناه.'
+                      : isFr
+                      ? 'Découvrez Atrium avec les tuiles ci-dessous.'
+                      : 'Discover Atrium with the tiles below.'}
+                  </p>
                 </div>
               </div>
             </div>
           </div>
         </main>
-      </div>
+      </AuthValueDock>
 
       {/* Referral Code Modal (matching Forgot Password modal pixel-for-pixel) */}
       <KineticModalShell
@@ -1504,7 +1497,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           dir={isAr ? 'rtl' : 'ltr'}
           style={{
             backgroundColor: '#FFFFFF',
-            fontFamily: isAr ? "'Cairo', var(--font-ui)" : 'var(--font-ui)',
+            fontFamily: isAr ? 'var(--auth-font-body-ar)' : 'var(--auth-font-body)',
           }}
           className="relative w-full rounded-[24px] border border-[rgba(20,17,15,0.08)] p-7 sm:p-8 text-[#14110F] shadow-[0_32px_80px_-20px_rgba(20,17,15,0.22),0_6px_20px_-6px_rgba(20,17,15,0.07)] flex flex-col gap-6 antialiased"
         >
@@ -1533,10 +1526,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             <h2
               id="login-referral-title"
               style={{
-                fontFamily: isAr ? "'Cairo', var(--font-ui)" : 'var(--font-ui)',
+                fontFamily: isAr ? 'var(--auth-font-display-ar)' : 'var(--auth-font-display)',
                 textWrap: 'balance',
               }}
-              className="normal-case text-[22px] sm:text-[24px] leading-[1.2] font-semibold tracking-[-0.016em] rtl:tracking-normal text-[#14110F]"
+              className="normal-case text-[22px] sm:text-[24px] leading-[1.2] font-bold tracking-[-0.016em] rtl:tracking-normal text-[#14110F]"
             >
               {manualReferralFeedback === 'ok' && validReferralCode
                 ? isAr
@@ -1689,7 +1682,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           dir={isAr ? 'rtl' : 'ltr'}
           style={{
             backgroundColor: '#FFFFFF',
-            fontFamily: isAr ? "'Cairo', var(--font-ui)" : 'var(--font-ui)',
+            fontFamily: isAr ? 'var(--auth-font-body-ar)' : 'var(--auth-font-body)',
           }}
           className="relative w-full rounded-[24px] border border-[rgba(20,17,15,0.08)] p-7 sm:p-8 text-[#14110F] shadow-[0_32px_80px_-20px_rgba(20,17,15,0.22),0_6px_20px_-6px_rgba(20,17,15,0.07)] flex flex-col gap-6 antialiased"
         >
@@ -1719,10 +1712,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             <h2
               id="login-reset-title"
               style={{
-                fontFamily: isAr ? "'Cairo', var(--font-ui)" : 'var(--font-ui)',
+                fontFamily: isAr ? 'var(--auth-font-display-ar)' : 'var(--auth-font-display)',
                 textWrap: 'balance',
               }}
-              className="normal-case text-[22px] sm:text-[24px] leading-[1.2] font-semibold tracking-[-0.016em] rtl:tracking-normal text-[#14110F]"
+              className="normal-case text-[22px] sm:text-[24px] leading-[1.2] font-bold tracking-[-0.016em] rtl:tracking-normal text-[#14110F]"
             >
               {resetSuccess
                 ? isAr
@@ -1880,13 +1873,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         onCancel={handleSpaceCancel}
       />
 
-      {/* Full-Viewport Interactive Preview: Redesigned Login & Sign-Up */}
-      <AuthRedesignPreview
-        isOpen={redesignPreviewOpen}
-        initialMode="login"
-        initialLanguage={language}
-        onClose={() => setRedesignPreviewOpen(false)}
-      />
     </OnboardingBackdrop>
   );
 };
