@@ -6020,6 +6020,68 @@ async function createApp() {
     res.json({ ok: true, ...(await lookupCustomerTrackingStatusAsync(slug, ref, phone4)) });
   });
 
+  const CategoryRequestSchema = z.object({
+    message: z.string().trim().min(5).max(2000),
+    contact: z.string().trim().max(160).optional().default(''),
+    language: z.enum(['en', 'fr', 'ar']).optional().default('en'),
+    source: z.string().trim().max(64).optional().default('trades_dock'),
+  });
+
+  app.post('/api/public/support/category-request', async (req, res) => {
+    const ip = getClientIp(req);
+    const rl = await checkCardScanRateLimitPersistent(`catreq:${ip}`, 10);
+    if (!rl.allowed) {
+      res.setHeader('Retry-After', String(rl.retryAfterSec));
+      res.status(429).json({ ok: false, error: 'Too many requests. Please wait a moment.' });
+      return;
+    }
+    const parsed = CategoryRequestSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      res.status(400).json({ ok: false, error: 'Please provide a valid message (5–2000 characters).' });
+      return;
+    }
+    const requestId = `REQ-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    const record = {
+      requestId,
+      message: parsed.data.message,
+      contact: parsed.data.contact,
+      language: parsed.data.language,
+      source: parsed.data.source,
+      createdAt: new Date().toISOString(),
+    };
+
+    try {
+      const storeDir = path.join(process.cwd(), 'data');
+      await fs.promises.mkdir(storeDir, { recursive: true });
+      await fs.promises.appendFile(
+        path.join(storeDir, 'category_requests.jsonl'),
+        `${JSON.stringify(record)}\n`,
+        'utf8'
+      );
+    } catch {
+      res.status(500).json({ ok: false, error: 'Could not save your request right now.' });
+      return;
+    }
+
+    const webhookUrl = (process.env.SUPPORT_WEBHOOK_URL || '').trim();
+    if (webhookUrl) {
+      try {
+        const u = new URL(webhookUrl);
+        if (u.protocol === 'https:' || (!IS_PROD && u.protocol === 'http:')) {
+          void fetch(webhookUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(record),
+          }).catch(() => {});
+        }
+      } catch {
+        // Ignore malformed optional webhook URL
+      }
+    }
+
+    res.status(201).json({ ok: true, requestId });
+  });
+
   app.get('/s/robots.txt', (_req, res) => {
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.send('User-agent: *\nAllow: /s/\nDisallow: /api/\nDisallow: /s/*/track\n');

@@ -1015,13 +1015,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       ribPitch={14}
       blur={3}
       dir={isAr ? 'rtl' : 'ltr'}
-      className="onb-pure-white-shell selection:bg-[var(--pri)] selection:text-[var(--on-pri)]"
+      data-sound="none"
+      className="onb-pure-white-shell onb-floating-groups selection:bg-[var(--pri)] selection:text-[var(--on-pri)]"
     >
       {/* True Viewport-Center Atrium Logo matching Onboarding */}
       <div
         aria-hidden="false"
         data-auth-logo-anchor="true"
-        className="pointer-events-none fixed top-[clamp(18px,2.8dvh,30px)] left-1/2 -translate-x-1/2 z-30 hidden lg:flex items-center justify-center"
+        className="pointer-events-none fixed inset-x-0 top-0 pt-[clamp(18px,2.8dvh,30px)] pb-5 bg-gradient-to-b from-white via-white/95 to-transparent z-30 hidden lg:flex items-center justify-center"
       >
         <a
           href={LANDING_PAGE_URL}
@@ -1040,17 +1041,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         onPrimaryCta={onStartOnboarding}
       >
         <main
-          className={`relative w-full max-w-[1520px] mx-auto px-[clamp(16px,3vw,44px)] pt-[clamp(16px,2.5dvh,28px)] lg:pt-[clamp(76px,10dvh,96px)] ${
-            !isTightHeight ? 'pb-[clamp(8px,1.5dvh,20px)] overflow-y-auto' : 'pb-[32px] overflow-y-auto'
+          className={`relative w-full max-w-[1520px] mx-auto px-[clamp(16px,3vw,44px)] pt-[clamp(16px,2.5dvh,28px)] lg:pt-[clamp(86px,11dvh,104px)] ${
+            !isTightHeight ? 'pb-5 sm:pb-6 overflow-y-auto' : 'pb-6 overflow-y-auto'
           } flex-1 min-h-0 flex flex-col items-center`}
         >
-          <div className="relative w-full min-h-0 flex-1 flex flex-col max-h-[860px] my-auto">
+          <div className="relative w-full max-w-[460px] mx-auto my-auto shrink-0 flex flex-col">
             <div
               style={{ '--cascade-base': '20ms' } as React.CSSProperties}
-              className="w-full min-h-full flex-1 flex flex-col justify-center items-center"
+              className="w-full flex flex-col items-center"
             >
               {/* Centered Monochrome Login Form (pixel-matched to Step 0 Sign-Up) */}
-              <div className="w-full max-w-[460px] mx-auto min-h-0 flex flex-col justify-center gap-8 py-4 overflow-visible">
+              <div className="w-full flex flex-col gap-5 sm:gap-7 py-2 sm:py-3 overflow-visible">
                 {/* Mobile Brand Anchor (Desktop logo is fixed viewport top-center) */}
                 <div
                   data-auth-logo-anchor="true"
@@ -1068,7 +1069,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   </a>
                 </div>
 
-                <div className="w-full flex flex-col justify-center gap-8 shrink-0">
+                <div className="w-full flex flex-col justify-center gap-5 sm:gap-7 shrink-0">
                   <div className="flex flex-col items-center text-center">
                     <h1
                       style={{ '--cascade-idx': 1, '--cascade-step': '24ms' } as React.CSSProperties}
@@ -1431,6 +1432,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
                         <button
                           type="submit"
+                          data-sound="action"
                           disabled={isGoogleLoading}
                           style={{ '--cascade-idx': 5, '--cascade-step': '24ms' } as React.CSSProperties}
                           className="onb-cascade-item onb-btn-primary w-full h-[48px]"
@@ -1462,13 +1464,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   >
                     {isAr ? 'إنشاء مساحة عمل' : isFr ? 'Créer un espace' : 'Create a workspace'}
                   </button>
-                  <p className="text-[13.5px] leading-[1.4] text-[#4E4A46] text-center">
-                    {isAr
-                      ? 'اكتشف أتريوم عبر البطاقات أدناه.'
-                      : isFr
-                      ? 'Découvrez Atrium avec les tuiles ci-dessous.'
-                      : 'Discover Atrium with the tiles below.'}
-                  </p>
                 </div>
               </div>
             </div>

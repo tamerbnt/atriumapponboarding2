@@ -2712,6 +2712,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
           {onSwitchToLogin ? (
             <button
               type="button"
+              data-sound="action"
               onClick={() => onSwitchToLogin(email.trim() || undefined)}
               className="text-[14px] leading-[20px] font-medium text-[var(--onb-ink-muted)] hover:text-[var(--onb-ink)] transition-colors cursor-pointer text-start whitespace-nowrap"
             >
@@ -3173,8 +3174,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       data-mode="light"
       data-stage={isAuthStage ? 'auth' : 'flow'}
       data-launching={isLaunchingToDashboard ? 'true' : undefined}
+      data-sound="none"
       dir="ltr"
-      className="onboarding-backdrop onboarding-backdrop--light onb-pure-white-shell selection:bg-[var(--pri)] selection:text-[var(--on-pri)]"
+      className="onboarding-backdrop onboarding-backdrop--light onb-pure-white-shell onb-floating-groups selection:bg-[var(--pri)] selection:text-[var(--on-pri)]"
     >
       {/* Pure solid #FFFFFF background — zero gradient behind Sign-Up and Onboarding */}
 
@@ -3234,7 +3236,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       <div
         aria-hidden="false"
         data-auth-logo-anchor="true"
-        className={`pointer-events-none fixed top-[clamp(18px,2.8dvh,30px)] left-1/2 -translate-x-1/2 z-30 hidden lg:flex items-center justify-center ${
+        className={`pointer-events-none fixed inset-x-0 top-0 pt-[clamp(18px,2.8dvh,30px)] pb-5 ${
+          isAuthStage ? 'bg-gradient-to-b from-white via-white/95 to-transparent' : ''
+        } z-30 hidden lg:flex items-center justify-center ${
           isLaunchingToDashboard ? 'opacity-0' : 'opacity-100'
         } ${
           isReducedMotion
@@ -3284,6 +3288,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         <AuthValueDock
           language={language}
           enabled={isAuthStage}
+          primaryCtaSound="action"
           primaryCtaLabel={
             onSwitchToLogin
               ? isAr
@@ -3308,13 +3313,13 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
             !isAuthStage
               ? 'lg:pt-0 pb-[20px] overflow-y-auto'
               : !isTightHeight
-              ? 'lg:pt-[clamp(76px,10dvh,96px)] pb-[clamp(8px,1.5dvh,20px)] overflow-y-auto'
-              : 'lg:pt-[clamp(76px,10dvh,96px)] pb-[32px] overflow-y-auto'
+              ? 'lg:pt-[clamp(86px,11dvh,104px)] pb-5 sm:pb-6 overflow-y-auto'
+              : 'lg:pt-[clamp(86px,11dvh,104px)] pb-6 overflow-y-auto'
           } flex-1 min-h-0 flex flex-col items-center`}
         >
           <div
-            className={`relative w-full min-h-0 flex-1 flex flex-col items-center ${
-              isAuthStage ? 'max-h-[860px] justify-center my-auto' : ''
+            className={`relative w-full flex flex-col items-center ${
+              isAuthStage ? 'shrink-0 my-auto' : 'min-h-0 flex-1'
             }`}
           >
           {isAuthStage ? (
@@ -3737,6 +3742,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                               {onSwitchToLogin && (
                                 <button
                                   type="button"
+                                  data-sound="action"
                                   className={step0EmailAuthHint === 'unconfirmed' ? 'onb-btn-secondary h-[34px] px-3.5 text-[13px]' : 'onb-btn-primary h-[34px] px-3.5 text-[13px]'}
                                   onClick={() => onSwitchToLogin(email.trim())}
                                 >
@@ -3868,13 +3874,6 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
 
                 {/* Inline Auth CTA */}
                 {renderStep0BottomNavigation()}
-                <p className="text-[13.5px] leading-[1.4] text-[#4E4A46] text-center">
-                  {isAr
-                    ? 'اكتشف أتريوم عبر البطاقات أدناه.'
-                    : isFr
-                    ? 'Découvrez Atrium avec les tuiles ci-dessous.'
-                    : 'Discover Atrium with the tiles below.'}
-                </p>
               </div>
               )}
               </div>
@@ -4050,6 +4049,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                           flowStepDuplicateEmail && onSwitchToLogin ? (
                             <button
                               type="button"
+                              data-sound="action"
                               onClick={() => onSwitchToLogin(email.trim() || undefined)}
                               className="onb-btn-primary h-[32px] px-3 text-[13px]"
                             >

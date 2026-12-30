@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, ChevronDown, ChevronUp, X } from 'lucide-react';
 import type { SupportedLanguage } from '../../types/index';
+import { CategoryHelpModal } from './CategoryHelpModal';
 
 const LANDING_PAGE_URL =
   ((import.meta.env.VITE_LANDING_PAGE_URL as string | undefined) || '').trim() ||
@@ -20,8 +21,6 @@ interface ChapterExampleRow {
 interface ChapterSpec {
   id: ChapterId;
   label: LocalizedText;
-  tagline: LocalizedText;
-  footnote: LocalizedText;
   exampleRows: ReadonlyArray<ChapterExampleRow>;
   bg: string;
   ink: string;
@@ -37,16 +36,6 @@ const CHAPTERS: ReadonlyArray<ChapterSpec> = [
   {
     id: 'teamwork',
     label: { en: 'Teamwork', fr: 'Équipe', ar: 'العمل الجماعي' },
-    tagline: {
-      en: 'Keep every person, shift, and handoff moving together.',
-      fr: 'Alignez chaque membre, chaque shift et chaque passage de relais.',
-      ar: 'اجعل كل عضو وفريق ومناوبة يتحركون بتناغم واحد.',
-    },
-    footnote: {
-      en: 'Real Atrium modules · Tasks, Routines & RBAC',
-      fr: 'Modules réels Atrium · Tâches, Routines & RBAC',
-      ar: 'وحدات أتريوم الفعلية · المهام والروتين والصلاحيات',
-    },
     exampleRows: [
       {
         label: { en: 'Tasks & Dispatch', fr: 'Tâches', ar: 'المهام والتوزيع' },
@@ -98,21 +87,11 @@ const CHAPTERS: ReadonlyArray<ChapterSpec> = [
     ctaBg: '#14110F',
     ctaInk: '#FFFFFF',
     isDark: false,
-    dotColor: '#C9461F',
+    dotColor: '#FFFFFF',
   },
   {
     id: 'structure',
     label: { en: 'Structure', fr: 'Structure', ar: 'التنظيم' },
-    tagline: {
-      en: 'One clean architecture uniting 16 trades, branches, and operations.',
-      fr: 'Une seule architecture claire pour 16 métiers, agences et opérations.',
-      ar: 'بنية واحدة واضحة تجمع 16 قطاعاً وفروعك وعملياتك.',
-    },
-    footnote: {
-      en: 'Real Atrium modules · Workspace, 16 Verticals & WMS',
-      fr: 'Modules réels Atrium · Workspace, 16 Métiers & WMS',
-      ar: 'وحدات أتريوم الفعلية · مساحة العمل و16 قطاعاً والمستودعات',
-    },
     exampleRows: [
       {
         label: { en: 'Unified Workspace', fr: 'Workspace', ar: 'مساحة العمل' },
@@ -164,21 +143,11 @@ const CHAPTERS: ReadonlyArray<ChapterSpec> = [
     ctaBg: '#14110F',
     ctaInk: '#FFFFFF',
     isDark: false,
-    dotColor: '#C9461F',
+    dotColor: '#FFFFFF',
   },
   {
     id: 'traceability',
     label: { en: 'Traceability', fr: 'Traçabilité', ar: 'التتبع' },
-    tagline: {
-      en: 'Every entry, approval, and change stays verifiable and protected.',
-      fr: 'Chaque écriture, validation et modification reste vérifiable et protégée.',
-      ar: 'كل قيد واعتماد وتعديل يبقى موثقاً ومحمياً وقابلاً للتحقق.',
-    },
-    footnote: {
-      en: 'Real Atrium modules · SCF Accounting, History & 2FA',
-      fr: 'Modules réels Atrium · Compta SCF, Historique & 2FA',
-      ar: 'وحدات أتريوم الفعلية · المحاسبة SCF والسجل والأمان',
-    },
     exampleRows: [
       {
         label: { en: 'SCF Accounting', fr: 'Compta SCF', ar: 'محاسبة SCF' },
@@ -230,21 +199,11 @@ const CHAPTERS: ReadonlyArray<ChapterSpec> = [
     ctaBg: '#FFFFFF',
     ctaInk: '#0D0B09',
     isDark: true,
-    dotColor: '#F2793F',
+    dotColor: '#FFFFFF',
   },
   {
     id: 'serenity',
     label: { en: 'Serenity', fr: 'Sérénité', ar: 'طمأنينة' },
-    tagline: {
-      en: 'Everyone sees only what they should.',
-      fr: 'Chacun voit seulement ce qu’il doit voir.',
-      ar: 'كل شخص يرى فقط ما يحتاج إليه.',
-    },
-    footnote: {
-      en: 'Real Atrium modules · Roles, Permissions & Auditor mode',
-      fr: 'Modules réels Atrium · Rôles, Permissions & Mode auditeur',
-      ar: 'وحدات أتريوم الفعلية · الأدوار والصلاحيات ووضع المدقق',
-    },
     exampleRows: [
       {
         label: { en: 'Owner', fr: 'Propriétaire', ar: 'المالك' },
@@ -296,57 +255,47 @@ const CHAPTERS: ReadonlyArray<ChapterSpec> = [
     ctaBg: '#FFFFFF',
     ctaInk: '#0D0B09',
     isDark: true,
-    dotColor: '#F2793F',
+    dotColor: '#FFFFFF',
   },
   {
     id: 'trades',
     label: { en: 'Trades', fr: 'Métiers', ar: 'القطاعات' },
-    tagline: {
-      en: '16 business worlds adapted from day one.',
-      fr: '16 métiers adaptés dès le premier jour.',
-      ar: '16 قطاعاً مهيأً من اليوم الأول.',
-    },
-    footnote: {
-      en: 'Real Atrium catalog · All 16 native verticals included',
-      fr: 'Catalogue réel Atrium · Les 16 métiers natifs inclus',
-      ar: 'دليل أتريوم الفعلي · جميع القطاعات الـ 16 متوفرة',
-    },
     exampleRows: [
       {
-        label: { en: 'Retail & POS', fr: 'Commerce', ar: 'تجارة' },
-        value: { en: 'POS & Stock', fr: 'Caisse rapide', ar: 'نقطة بيع' },
+        label: { en: 'Point of Sale', fr: 'Vente & Caisse', ar: 'نقطة بيع' },
+        value: { en: 'Counter & Retail', fr: 'Comptoir & Vente', ar: 'مبيعات وكاشير' },
         description: {
-          en: 'Restaurants, cafés, bakeries, and boutiques with quick orders, tables, and live stock.',
-          fr: 'Restaurants, cafés, boulangeries et boutiques : commandes, tables et stock en direct.',
-          ar: 'مطاعم ومقاهي ومخابز ومتاجر مع طلبات سريعة وطاولات ومخزون مباشر.',
+          en: 'Cafés, restaurants, bakeries, boutiques, pharmacies, grocery stores, opticians, and florists with fast checkout and live stock.',
+          fr: 'Cafés, restaurants, boulangeries, boutiques, pharmacies, épiceries, opticiens et fleuristes : caisse rapide et stock en direct.',
+          ar: 'مقاهي ومطاعم ومخابز ومتاجر وصيدليات وبقالة ونظارات وزهور مع بيع سريع ومخزون مباشر.',
         },
         steps: [
-          { en: 'Select Retail & POS during workspace setup.', fr: 'Choisissez Commerce & POS à la création.', ar: 'اختر التجارة ونقطة البيع عند الإعداد.' },
+          { en: 'Select Point of Sale during workspace setup.', fr: 'Choisissez Vente & Caisse à la création.', ar: 'اختر نموذج نقطة البيع عند الإعداد.' },
           { en: 'Load menus or barcodes and assign cash registers.', fr: 'Ajoutez cartes ou codes-barres et vos caisses.', ar: 'أضف القوائم أو الباركود وصناديق الدفع.' },
           { en: 'Print thermal receipts and track stock live.', fr: 'Imprimez les tickets et suivez le stock.', ar: 'اطبع الإيصالات وتابع المخزون لحظياً.' },
         ],
       },
       {
-        label: { en: 'Salons', fr: 'Beauté', ar: 'تجميل' },
-        value: { en: 'Bookings', fr: 'Rendez-vous', ar: 'مواعيد' },
+        label: { en: 'Appointments', fr: 'Rendez-vous', ar: 'حجز مواعيد' },
+        value: { en: 'Appointment-based', fr: 'Sur rendez-vous', ar: 'قائم على المواعيد' },
         description: {
-          en: 'Barbers, hair salons, and spas with stylist timetables, chair bookings, and packs.',
-          fr: 'Barbers, salons et spas : plannings coiffeurs, réservations fauteuil et forfaits.',
-          ar: 'حلاقة وتجميل وسبا مع جداول الموظفين وحجز الكراسي والباقات.',
+          en: 'Barbers, beauty salons, spas, physiotherapists, consultants, photo studios, and wellness centers with team timetables and packs.',
+          fr: 'Barbers, salons, spas, kinés, consultants, studios photo et bien-être : plannings d’équipe, créneaux et forfaits.',
+          ar: 'حلاقة وصالونات وسبا وعلاج طبيعي واستشارات واستوديوهات تصوير مع جداول الفريق والباقات.',
         },
         steps: [
           { en: 'Configure services, durations, and team schedules.', fr: 'Réglez prestations, durées et horaires équipe.', ar: 'اضبط الخدمات والمدد وأوقات الفريق.' },
-          { en: 'Book clients by chair or specialist with reminders.', fr: 'Réservez par fauteuil avec rappels automatiques.', ar: 'احجز المواعيد حسب المختص مع تذكيرات.' },
-          { en: 'Sell treatment packs and track client visits.', fr: 'Vendez des cures et suivez la fidélité client.', ar: 'بع الباقات وتابع زيارات العملاء.' },
+          { en: 'Book clients by room or specialist with reminders.', fr: 'Réservez par spécialiste avec rappels automatiques.', ar: 'احجز المواعيد حسب المختص مع تذكيرات.' },
+          { en: 'Sell service packs and track client visits.', fr: 'Vendez des forfaits et suivez la fidélité client.', ar: 'بع الباقات وتابع زيارات العملاء.' },
         ],
       },
       {
-        label: { en: 'Medical', fr: 'Santé', ar: 'عيادات' },
-        value: { en: 'Patient care', fr: 'Consultations', ar: 'ملفات مرضى' },
+        label: { en: 'Patient Care', fr: 'Suivi patients', ar: 'رعاية صحية' },
+        value: { en: 'Clinical care', fr: 'Dossiers médicaux', ar: 'ملفات طبية' },
         description: {
-          en: 'Clinics and cabinets with patient records, vitals, consultations, and prescriptions.',
-          fr: 'Cabinets et cliniques : dossiers patients, constantes, consultations et ordonnances.',
-          ar: 'عيادات طبية مع ملفات المرضى والمؤشرات الحيوية والوصفات.',
+          en: 'Medical cabinets, dental clinics, labs, radiology centers, specialists, and veterinary clinics with patient records and prescriptions.',
+          fr: 'Cabinets médicaux, dentistes, laboratoires, radiologie, spécialistes et vétérinaires : dossiers patients et ordonnances.',
+          ar: 'عيادات طبية وأسنان ومخابر وأشعة ومختصين وبيطريين مع ملفات المرضى والوصفات.',
         },
         steps: [
           { en: 'Manage waiting room queues and visit agendas.', fr: 'Gérez la file d’attente et les rendez-vous.', ar: 'أدر قائمة الانتظار ومواعيد الكشوفات.' },
@@ -355,12 +304,12 @@ const CHAPTERS: ReadonlyArray<ChapterSpec> = [
         ],
       },
       {
-        label: { en: 'Fitness', fr: 'Sport', ar: 'رياضة' },
-        value: { en: 'Memberships', fr: 'Abonnements', ar: 'اشتراكات' },
+        label: { en: 'Membership-based', fr: 'Abonnements', ar: 'اشتراكات' },
+        value: { en: 'Memberships', fr: 'Par abonnement', ar: 'قائم على الاشتراكات' },
         description: {
-          en: 'Gyms, studios, and dojos with NFC/QR check-in, subscriptions, and session plans.',
-          fr: 'Salles, studios et dojos : contrôle NFC/QR, abonnements et cartes de séances.',
-          ar: 'نوادي رياضية مع دخول NFC/QR واشتراكات وخطط حصص.',
+          en: 'Gyms, fitness studios, dojos, pools, private clubs, associations, and member hubs with QR/NFC check-in and renewals.',
+          fr: 'Salles de sport, studios, dojos, piscines, clubs privés, associations et cercles : accès QR/NFC et renouvellements.',
+          ar: 'نوادي رياضية وستوديوهات ومسابح وجمعيات وأندية خاصة مع دخول QR/NFC وتجديد الاشتراكات.',
         },
         steps: [
           { en: 'Create monthly plans or prepaid session packs.', fr: 'Créez abonnements mensuels ou carnets de séances.', ar: 'أنشئ خططاً شهرية أو باقات حصص.' },
@@ -369,26 +318,26 @@ const CHAPTERS: ReadonlyArray<ChapterSpec> = [
         ],
       },
       {
-        label: { en: 'Auto Repair', fr: 'Garage', ar: 'سيارات' },
-        value: { en: 'Work orders', fr: 'Ordres OR', ar: 'أوامر صيانة' },
+        label: { en: 'Repair & Service', fr: 'Réparation', ar: 'صيانة وإصلاح' },
+        value: { en: 'Work orders', fr: 'Ordres de service', ar: 'أوامر صيانة' },
         description: {
-          en: 'Garages and fleets with vehicle intake, inspections, diagnostics, and repair orders.',
-          fr: 'Garages et flottes : réception véhicule, contrôles, diagnostics et ordres de réparation.',
-          ar: 'ورشات سيارات وأساطيل مع استقبال المركبات والفحص وأوامر الإصلاح.',
+          en: 'Auto garages, bodywork shops, tire centers, phone/PC repair, HVAC, appliance repair, and fleets with intake and diagnostics.',
+          fr: 'Garages, carrosseries, pneus, réparation téléphones/PC, climatisation, électroménager et flottes : réception et diagnostics.',
+          ar: 'ورشات سيارات وهياكل وإطارات وإصلاح هواتف وحواسيب وتكييف وأجهزة مع الفحص والتشخيص.',
         },
         steps: [
-          { en: 'Log mileage, plate, and initial vehicle intake.', fr: 'Enregistrez plaque, kilométrage et état d’entrée.', ar: 'سجل اللوحة والمسافة وحالة الاستلام.' },
+          { en: 'Log asset ID, condition, and initial intake.', fr: 'Enregistrez bien, état d’entrée et référence.', ar: 'سجل بيانات الجهاز أو المركبة وحالة الاستلام.' },
           { en: 'Attach parts, labor lines, and technician notes.', fr: 'Ajoutez pièces, main-d’œuvre et diagnostic.', ar: 'أضف القطع وأجرة العمل وملاحظات الفحص.' },
-          { en: 'Convert completed orders straight into invoices.', fr: 'Transformez l’OR clôturé en facture directe.', ar: 'حوّل أمر الإصلاح المكتمل إلى فاتورة.' },
+          { en: 'Convert completed orders straight into invoices.', fr: 'Transformez l’ordre clôturé en facture directe.', ar: 'حوّل أمر الصيانة المكتمل إلى فاتورة.' },
         ],
       },
       {
-        label: { en: 'Wholesale', fr: 'Négoce', ar: 'جملة' },
-        value: { en: 'B2B & Depots', fr: 'Devis & Gros', ar: 'مخازن B2B' },
+        label: { en: 'Trade & B2B', fr: 'Négoce & B2B', ar: 'تجارة وجملة' },
+        value: { en: 'Distribution', fr: 'Distribution & Gros', ar: 'توزيع ومستودعات' },
         description: {
-          en: 'Distributors and wholesalers with quotes, delivery slips, POs, and multi-depot stock.',
-          fr: 'Grossistes et distributeurs : devis, bons de livraison, achats et multi-dépôts.',
-          ar: 'موزعون وتجار جملة مع عروض أسعار وسندات تسليم ومستودعات متعددة.',
+          en: 'Wholesalers, distributors, importers, hardware suppliers, spare-parts depots, and food brokers with quotes and multi-depot stock.',
+          fr: 'Grossistes, distributeurs, importateurs, quincailleries, pièces détachées et fournisseurs B2B : devis, BL et multi-dépôts.',
+          ar: 'تجار جملة وموزعون ومستوردون وعتاد وقطع غيار مع عروض أسعار وسندات تسليم ومستودعات متعددة.',
         },
         steps: [
           { en: 'Issue quotes and convert them into delivery slips.', fr: 'Émettez vos devis puis vos bons de livraison.', ar: 'أصدر العروض وحوّلها إلى سندات تسليم.' },
@@ -397,12 +346,12 @@ const CHAPTERS: ReadonlyArray<ChapterSpec> = [
         ],
       },
       {
-        label: { en: 'BTP', fr: 'BTP', ar: 'بناء' },
-        value: { en: 'Site control', fr: 'Chantiers', ar: 'إدارة ورشات' },
+        label: { en: 'Site Projects', fr: 'Chantiers', ar: 'مشاريع ميدانية' },
+        value: { en: 'Field execution', fr: 'Travaux & Suivi', ar: 'أشغال ومواقع' },
         description: {
-          en: 'Contractors with site progress, BOQ quotes, guarantees, and provisional handovers.',
-          fr: 'Entreprises BTP : avancement chantiers, devis quantitatifs, cautions et réceptions.',
-          ar: 'مقاولات وبناء مع متابعة الأشغال وجداول الكميات والضمانات والاستلام.',
+          en: 'Construction firms, electricians, plumbers, painters, solar installers, and civil engineering teams with phases and BOQ quotes.',
+          fr: 'BTP, électricité, plomberie, peinture, énergie solaire et génie civil : avancement, devis quantitatifs et réceptions.',
+          ar: 'مقاولات وكهرباء وسباكة وطلاء وطاقة شمسية وأشغال عمومية مع المراحل وجداول الكميات والاستلام.',
         },
         steps: [
           { en: 'Structure each project by phase, lot, and budget.', fr: 'Structurez chaque chantier par lot et budget.', ar: 'نظّم كل مشروع حسب المراحل والميزانية.' },
@@ -411,12 +360,12 @@ const CHAPTERS: ReadonlyArray<ChapterSpec> = [
         ],
       },
       {
-        label: { en: 'Education', fr: 'Éducation', ar: 'تعليم' },
-        value: { en: 'Cohorts', fr: 'Groupes', ar: 'أفواج' },
+        label: { en: 'Cohort-based', fr: 'Par groupes', ar: 'أفواج وتدريب' },
+        value: { en: 'Training & Classes', fr: 'Formation & Cours', ar: 'تكوين وأفواج' },
         description: {
-          en: 'Academies, tutoring, and schools with cohort schedules, enrollments, and tuition.',
-          fr: 'Écoles, formations et cours : emplois du temps, inscriptions et suivis scolarité.',
-          ar: 'أكاديميات ومدارس مع جداول الأفواج والتسجيلات ومتابعة الأقساط.',
+          en: 'Schools, language academies, tutoring centers, bootcamps, driving schools, and music institutes with groups and tuition.',
+          fr: 'Écoles, langues, soutien scolaire, bootcamps, auto-écoles et instituts : groupes, présences et scolarité.',
+          ar: 'مدارس ومعاهد لغات ودعم مدرسي ودورات وتكوين وسياقة وموسيقى مع الأفواج والحضور والأقساط.',
         },
         steps: [
           { en: 'Create cohorts, rooms, and teacher timetables.', fr: 'Planifiez groupes, salles et enseignants.', ar: 'أنشئ الأفواج والقاعات وجداول الأساتذة.' },
@@ -425,12 +374,12 @@ const CHAPTERS: ReadonlyArray<ChapterSpec> = [
         ],
       },
       {
-        label: { en: 'Legal', fr: 'Droit', ar: 'قانون' },
-        value: { en: 'Case files', fr: 'Dossiers', ar: 'ملفات قضايا' },
+        label: { en: 'Case-based', fr: 'Par dossiers', ar: 'ملفات مهنية' },
+        value: { en: 'Advisory & Files', fr: 'Cabinet & Conseil', ar: 'استشارات وملفات' },
         description: {
-          en: 'Lawyers, notaries, and accountants with dossiers, hearings, timesheets, and retainers.',
-          fr: 'Avocats, notaires et comptables : dossiers, audiences, temps passé et honoraires.',
-          ar: 'محامون وموثقون ومحاسبون مع الملفات والجلسات والساعات والأتعاب.',
+          en: 'Law firms, notaries, accountants, auditors, tax advisors, and compliance offices with structured dossiers, hearings, and retainers.',
+          fr: 'Avocats, notaires, comptables, auditeurs, fiscalistes et bureaux d’étude : dossiers, audiences, délais et honoraires.',
+          ar: 'محامون وموثقون ومحاسبون ومدققون ومستشارون مع الملفات والجلسات والآجال والأتعاب.',
         },
         steps: [
           { en: 'Open structured dossiers linked to each client.', fr: 'Ouvrez des dossiers classés par client.', ar: 'افتح ملفات منظمة مرتبطة بكل موكل.' },
@@ -439,12 +388,12 @@ const CHAPTERS: ReadonlyArray<ChapterSpec> = [
         ],
       },
       {
-        label: { en: 'Real Estate', fr: 'Immobilier', ar: 'عقارات' },
-        value: { en: 'Listings', fr: 'Biens & Baux', ar: 'عقارات وعقود' },
+        label: { en: 'Portfolio & Leases', fr: 'Biens & Baux', ar: 'أصول وعقود' },
+        value: { en: 'Property mgmt', fr: 'Gestion d’actifs', ar: 'إدارة أملاك' },
         description: {
-          en: 'Agencies and brokers with listings, mandates, client inquiries, and active leases.',
-          fr: 'Agences et promoteurs : biens, mandats, visites clients et suivi des baux.',
-          ar: 'وكالات عقارية مع العروض والتفويضات وطلبات العملاء وعقود الإيجار.',
+          en: 'Real estate agencies, property developers, syndics, landlords, commercial brokers, and facility managers with listings and leases.',
+          fr: 'Agences immobilières, promoteurs, syndics, bailleurs et gestionnaires : biens, mandats, visites et suivi des baux.',
+          ar: 'وكالات عقارية ومطورون ومسيرو أملاك ووسطاء مع العروض والتفويضات والزيارات وعقود الإيجار.',
         },
         steps: [
           { en: 'Catalog properties with status and mandate terms.', fr: 'Classez vos biens avec statut et mandat.', ar: 'صنّف العقارات حسب الحالة ونوع التفويض.' },
@@ -453,12 +402,12 @@ const CHAPTERS: ReadonlyArray<ChapterSpec> = [
         ],
       },
       {
-        label: { en: 'Logistics', fr: 'Logistique', ar: 'لوجستيك' },
-        value: { en: 'Parcels COD', fr: 'Colis & COD', ar: 'طرود وتوصيل' },
+        label: { en: 'Delivery & Dispatch', fr: 'Expédition', ar: 'توصيل وشحن' },
+        value: { en: 'Routes & COD', fr: 'Tournées & Colis', ar: 'مسارات وطرود' },
         description: {
-          en: 'Couriers and delivery hubs with parcel tracking, run sheets, manifests, and COD.',
-          fr: 'Livreurs et messageries : suivi colis, feuilles de route, manifestes et COD.',
-          ar: 'شركات توصيل مع تتبع الطرود وأوراق الطريق وتحصيل الدفع عند الاستلام.',
+          en: 'Couriers, e-commerce fulfillment, freight carriers, cold-chain delivery, shuttles, and moving firms with manifests and COD.',
+          fr: 'Messageries, fulfillment e-commerce, transporteurs, froid, navettes et déménagement : suivi colis, tournées et COD.',
+          ar: 'شركات توصيل ومتاجر إلكترونية ونقل وشحن وتبريد مع تتبع الطرود والمسارات والدفع عند الاستلام.',
         },
         steps: [
           { en: 'Register parcels with labels and destination zone.', fr: 'Enregistrez colis, étiquettes et zones.', ar: 'سجل الطرود والملصقات ومناطق التوزيع.' },
@@ -467,12 +416,12 @@ const CHAPTERS: ReadonlyArray<ChapterSpec> = [
         ],
       },
       {
-        label: { en: 'Workshops', fr: 'Ateliers', ar: 'ورشات' },
-        value: { en: 'Production', fr: 'Fabrication', ar: 'إنتاج' },
+        label: { en: 'Production', fr: 'Production', ar: 'إنتاج وتصنيع' },
+        value: { en: 'Manufacturing', fr: 'Fabrication & Lots', ar: 'تصنيع ودفعات' },
         description: {
-          en: 'Manufacturing workshops with bills of materials, work orders, batches, and QC.',
-          fr: 'Ateliers et usines : nomenclatures, ordres de fabrication, lots et contrôle qualité.',
-          ar: 'ورشات تصنيع مع مكونات المنتج وأوامر الإنتاج والدفعات وضبط الجودة.',
+          en: 'Factories, furniture & metal workshops, textile ateliers, food processing, printing presses, and packaging units with BOM and QC.',
+          fr: 'Usines, menuiserie, métallerie, textile, agroalimentaire, imprimeries et emballage : nomenclatures, lots et contrôle qualité.',
+          ar: 'مصانع ونجارة وحدادة ونسيج وصناعات غذائية ومطابع وتغليف مع مكونات الإنتاج وضبط الجودة.',
         },
         steps: [
           { en: 'Define raw materials and product BOM recipes.', fr: 'Définissez matières premières et nomenclatures.', ar: 'حدد المواد الأولية ومكونات التصنيع.' },
@@ -481,12 +430,12 @@ const CHAPTERS: ReadonlyArray<ChapterSpec> = [
         ],
       },
       {
-        label: { en: 'Rentals', fr: 'Location', ar: 'تأجير' },
-        value: { en: 'Slots & Keys', fr: 'Réservations', ar: 'حجز أصول' },
+        label: { en: 'Booking & Assets', fr: 'Location d’actifs', ar: 'تأجير وحجز' },
+        value: { en: 'Time-slot rentals', fr: 'Créneaux & Biens', ar: 'حجز حسب المدة' },
         description: {
-          en: 'Venues, coworking hubs, and gear rentals with occupancy, time slots, and leases.',
-          fr: 'Salles, coworking et matériel : occupation, créneaux horaires et contrats.',
-          ar: 'قاعات ومساحات عمل وتأجير معدات مع الجداول الزمنية والعقود.',
+          en: 'Car & equipment rentals, event venues, coworking spaces, studios, vacation stays, and AV gear with calendars and deposits.',
+          fr: 'Location auto/matériel, salles d’événements, coworking, studios, hébergements et audiovisuel : créneaux et cautions.',
+          ar: 'تأجير سيارات ومعدات وقاعات مناسبات ومساحات عمل واستوديوهات وإقامات مع التوقيت والضمانات.',
         },
         steps: [
           { en: 'List spaces or equipment with hourly/daily rates.', fr: 'Configurez salles ou biens à l’heure ou au jour.', ar: 'أضف القاعات أو المعدات بتسعيرة مرنة.' },
@@ -495,12 +444,12 @@ const CHAPTERS: ReadonlyArray<ChapterSpec> = [
         ],
       },
       {
-        label: { en: 'Agencies', fr: 'Agences', ar: 'وكالات' },
-        value: { en: 'Milestones', fr: 'Livrables', ar: 'مراحل عمل' },
+        label: { en: 'Project-based', fr: 'Par projets', ar: 'قائم على المشاريع' },
+        value: { en: 'Milestones & Clients', fr: 'Jalons & Missions', ar: 'مراحل ومشاريع' },
         description: {
-          en: 'Agencies and consulting teams with client accounts, retainers, and deliverables.',
-          fr: 'Agences et cabinets : comptes clients, forfaits et jalons livrables.',
-          ar: 'وكالات واستشارات مع حسابات العملاء والعقود الدورية ومراحل التسليم.',
+          en: 'Creative & marketing agencies, IT integrators, consulting teams, event planners, interior designers, and PR studios.',
+          fr: 'Agences créatives/marketing, intégrateurs IT, cabinets conseil, événementiel, architecture d’intérieur et communication.',
+          ar: 'وكالات إبداعية وتسويق وتقنية واستشارات وتنظيم فعاليات وتصميم داخلي مع مراحل التسليم والعملاء.',
         },
         steps: [
           { en: 'Break client scopes into milestones and tasks.', fr: 'Découpez chaque mission en jalons et tâches.', ar: 'قسّم نطاق العمل إلى مراحل ومهام واضحة.' },
@@ -509,12 +458,12 @@ const CHAPTERS: ReadonlyArray<ChapterSpec> = [
         ],
       },
       {
-        label: { en: 'Freelance', fr: 'Freelance', ar: 'مهن حرة' },
-        value: { en: 'Solo studio', fr: 'Indépendant', ar: 'استوديو فردي' },
+        label: { en: 'Time-based', fr: 'Au temps passé', ar: 'بالساعة والعمل الحر' },
+        value: { en: 'Independent work', fr: 'Travail indépendant', ar: 'عمل مستقل' },
         description: {
-          en: 'Solo experts with stopwatch tracking, Pomodoro focus, retainers, and 1-click billing.',
-          fr: 'Indépendants : chronomètre flottant, focus Pomodoro, forfaits et facture en 1 clic.',
-          ar: 'مستقلون مع مؤقت عمل وتركيز Pomodoro وعقود دورية وفوترة سريعة.',
+          en: 'Designers, developers, writers, photographers, translators, coaches, and solo advisors with timer tracking and 1-click billing.',
+          fr: 'Designers, développeurs, rédacteurs, photographes, traducteurs, coachs et indépendants : chronomètre et facture en 1 clic.',
+          ar: 'مصممون ومطورون وكتاب ومصورون ومترجمون ومدربون ومستقلون مع مؤقت عمل وفوترة سريعة.',
         },
         steps: [
           { en: 'Track billable hours from the floating timer.', fr: 'Chronométrez vos heures facturables en direct.', ar: 'سجل ساعات العمل مباشرة بالمؤقت العائم.' },
@@ -523,12 +472,12 @@ const CHAPTERS: ReadonlyArray<ChapterSpec> = [
         ],
       },
       {
-        label: { en: 'Agriculture', fr: 'Agriculture', ar: 'فلاحة' },
-        value: { en: 'Parcels', fr: 'Exploitation', ar: 'مزارع' },
+        label: { en: 'Field & Harvest', fr: 'Exploitation', ar: 'إنتاج فلاحي' },
+        value: { en: 'Land & Livestock', fr: 'Parcelles & Cycles', ar: 'أراضٍ ومواسم' },
         description: {
-          en: 'Farms and agri-businesses with crop parcels, harvest weights, irrigation, and livestock.',
-          fr: 'Fermes et exploitations : parcelles, récoltes, irrigation et suivi cheptel.',
-          ar: 'مزارع وإنتاج فلاحي مع القطع الأرضية والمحاصيل والري وتتبع المواشي.',
+          en: 'Farms, greenhouses, orchards, dairy & livestock operations, poultry, olive mills, beekeeping, and agri-cooperatives.',
+          fr: 'Fermes, serres, vergers, élevage, aviculture, huileries, apiculture et coopératives agricoles : parcelles, récoltes et cheptel.',
+          ar: 'مزارع وبيوت بلاستيكية وبساتين وتربية مواشي ودواجن ومعاصر زيتون ونحل وتعاونيات فلاحية.',
         },
         steps: [
           { en: 'Map crop parcels, seasons, and livestock tags.', fr: 'Suivez parcelles, saisons et boucles cheptel.', ar: 'سجل القطع الأرضية والمواسم ووسوم المواشي.' },
@@ -544,21 +493,11 @@ const CHAPTERS: ReadonlyArray<ChapterSpec> = [
     ctaBg: '#FFFFFF',
     ctaInk: '#0D0B09',
     isDark: true,
-    dotColor: '#F2793F',
+    dotColor: '#FFFFFF',
   },
   {
     id: 'growth',
     label: { en: 'Growth', fr: 'Croissance', ar: 'النمو' },
-    tagline: {
-      en: 'Turn daily operations into repeat clients, live websites, and AI workflows.',
-      fr: 'Transformez votre activité en clients fidèles, site web actif et flux IA.',
-      ar: 'حوّل عملياتك اليومية إلى عملاء دائمين وموقع حي وسير عمل ذكي.',
-    },
-    footnote: {
-      en: 'Real Atrium modules · AI MCP, Website Studio & Reminders',
-      fr: 'Modules réels Atrium · IA MCP, Site web & Rappels',
-      ar: 'وحدات أتريوم الفعلية · وكلاء MCP والموقع والتذكيرات',
-    },
     exampleRows: [
       {
         label: { en: 'AI Agents (MCP)', fr: 'IA · MCP', ar: 'وكلاء الذكاء MCP' },
@@ -610,21 +549,11 @@ const CHAPTERS: ReadonlyArray<ChapterSpec> = [
     ctaBg: '#FFFFFF',
     ctaInk: '#0D0B09',
     isDark: true,
-    dotColor: '#F2793F',
+    dotColor: '#FFFFFF',
   },
   {
     id: 'docs',
     label: { en: 'Documentation', fr: 'Documentation', ar: 'التوثيق' },
-    tagline: {
-      en: 'Quick guide to start and run Atrium every day.',
-      fr: 'Guide pratique pour démarrer et utiliser Atrium au quotidien.',
-      ar: 'دليل عملي سريع للبدء واستخدام أتريوم يومياً.',
-    },
-    footnote: {
-      en: 'Atrium guide · Available in FR, EN & AR (RTL)',
-      fr: 'Guide Atrium · Disponible en FR, EN & AR (RTL)',
-      ar: 'دليل أتريوم · متاح بالعربية والفرنسية والإنجليزية',
-    },
     exampleRows: [
       {
         label: { en: 'Getting started', fr: 'Démarrer', ar: 'البداية السريعة' },
@@ -641,31 +570,129 @@ const CHAPTERS: ReadonlyArray<ChapterSpec> = [
         ],
       },
       {
-        label: { en: 'Daily workflow', fr: 'Mode d’emploi', ar: 'العمل اليومي' },
-        value: { en: 'Offline OK', fr: 'Hors ligne', ar: 'يعمل بلا نت' },
+        label: { en: 'Categories', fr: 'Catégories', ar: 'التصنيفات' },
+        value: { en: '16 models', fr: '16 modèles', ar: '16 نموذجاً' },
         description: {
-          en: 'Start in Home or Workspace, dispatch Tasks, issue A4/thermal documents, and keep working during outages.',
-          fr: 'Pilotez depuis Accueil ou Workspace, assignez les Tâches, imprimez A4/reçus et continuez hors ligne.',
-          ar: 'ابدأ من الرئيسية أو مساحة العمل ووزع المهام وأصدر الفواتير وواصل العمل بلا إنترنت.',
+          en: 'Your category sets the operating model — Atrium adapts menus, screens, forms, units, and workflows automatically from day one.',
+          fr: 'Votre catégorie définit votre modèle : Atrium adapte menus, écrans, fiches, unités et flux automatiquement dès le départ.',
+          ar: 'يحدد التصنيف نموذج عملك، فيكيّف أتريوم القوائم والشاشات والنماذج والوحدات تلقائياً من اليوم الأول.',
         },
         steps: [
-          { en: 'Check live KPIs and alerts in Workspace.', fr: 'Vérifiez indicateurs et alertes dans Workspace.', ar: 'تابع المؤشرات والتنبيهات في مساحة العمل.' },
-          { en: 'Run shifts using Tasks, Routines, and Automations.', fr: 'Organisez la journée avec Tâches et Routines.', ar: 'نظّم يوم العمل عبر المهام والروتين والأتمتة.' },
-          { en: 'Queued actions sync automatically once back online.', fr: 'Vos actions se synchronisent au retour du réseau.', ar: 'تُزامن العمليات المحفوظة تلقائياً عند عودة الاتصال.' },
+          { en: 'Choose the closest operating model (e.g. Retail, Memberships, Projects).', fr: 'Choisissez le modèle proche (Vente, Abonnements, Projets…).', ar: 'اختر النموذج الأقرب لنشاطك (بيع، اشتراكات، مشاريع…).' },
+          { en: 'Dedicated screens and terminology load automatically for your trade.', fr: 'Les écrans et termes dédiés s’activent automatiquement.', ar: 'تُفعّل الشاشات والمصطلحات المخصصة لنشاطك تلقائياً.' },
+          { en: 'Turn on extra modules anytime as your business expands.', fr: 'Activez d’autres modules selon l’évolution de votre activité.', ar: 'فعّل وحدات إضافية متى توسع نشاطك.' },
         ],
       },
       {
-        label: { en: 'Team & AI setup', fr: 'Équipe & IA', ar: 'إعداد الفريق وAI' },
-        value: { en: 'Settings', fr: 'Réglages', ar: 'الإعدادات' },
+        label: { en: 'Business & Branches', fr: 'Entreprise & Sites', ar: 'الشركة والفروع' },
+        value: { en: 'Multi-branch', fr: 'Multi-sites', ar: 'متعدد الفروع' },
         description: {
-          en: 'Configure roles & 2FA in Security, email/WhatsApp in Messaging, and connect Claude/Cursor in AI Agents (MCP).',
-          fr: 'Réglez rôles et 2FA dans Sécurité, e-mail/WhatsApp dans Messagerie et Claude/Cursor dans Agents IA (MCP).',
-          ar: 'اضبط الأدوار والتحقق الثنائي في الأمان والرسائل وربط الوكلاء في إعدادات MCP.',
+          en: 'Run one headquarters or multiple locations under one account with separate stock, numbering, staff access, and combined views.',
+          fr: 'Gérez un siège ou plusieurs agences sous un seul compte : stocks, numérotations, droits d’équipe et vue consolidée.',
+          ar: 'أدر مقراً رئيسياً أو عدة فروع ضمن حساب واحد مع فصل المخزون والترقيم والصلاحيات وعرض موحد.',
         },
         steps: [
-          { en: 'Invite staff and assign permissions in Roles & Access.', fr: 'Invitez vos membres dans Rôles et accès.', ar: 'ادعُ الموظفين وحدد صلاحياتهم من الأدوار.' },
-          { en: 'Connect Brevo or WhatsApp templates for reminders.', fr: 'Activez Brevo ou WhatsApp pour vos rappels.', ar: 'فعّل قوالب Brevo أو واتساب للتذكيرات.' },
-          { en: 'Generate a scoped MCP key to link your AI assistant.', fr: 'Créez une clé MCP limitée pour votre assistant IA.', ar: 'أنشئ مفتاح MCP مقيداً لربط مساعدك الذكي.' },
+          { en: 'Configure your business profile and create branches in Settings.', fr: 'Réglez votre entreprise et ajoutez vos agences dans Réglages.', ar: 'اضبط بيانات شركتك وأضف الفروع من الإعدادات.' },
+          { en: 'Assign teammates, inventory, and invoice sequences per site.', fr: 'Affectez équipes, stocks et numérotations à chaque site.', ar: 'خصص الموظفين والمخزون وترقيم الفواتير لكل فرع.' },
+          { en: 'Switch Workspace between one branch or all locations live.', fr: 'Basculez Workspace entre une agence ou tout le réseau.', ar: 'بدّل مساحة العمل بين فرع واحد أو جميع الفروع.' },
+        ],
+      },
+      {
+        label: { en: 'Daily workflow', fr: 'Mode d’emploi', ar: 'العمل اليومي' },
+        value: { en: 'Home & Tasks', fr: 'Accueil & Tâches', ar: 'الرئيسية والمهام' },
+        description: {
+          en: 'Start each day in Home or Workspace, dispatch Tasks by owner and priority, and run recurring team Routines.',
+          fr: 'Démarrez depuis Accueil ou Workspace, assignez les Tâches par priorité et pilotez vos Routines récurrentes.',
+          ar: 'ابدأ يومك من الرئيسية أو مساحة العمل ووزع المهام حسب الأولوية وأدر الروتين اليومي.',
+        },
+        steps: [
+          { en: 'Review live KPIs, alerts, and due items in Workspace.', fr: 'Vérifiez indicateurs, alertes et échéances dans Workspace.', ar: 'راجع المؤشرات والتنبيهات والمواعيد في مساحة العمل.' },
+          { en: 'Switch Tasks between My Day and All to assign shifts.', fr: 'Basculez Tâches entre Ma journée et Tout.', ar: 'بدّل بين يومي والكل لتوزيع المهام على الفريق.' },
+          { en: 'Schedule opening, closing, and weekly checks in Routines.', fr: 'Planifiez ouvertures et contrôles dans Routines.', ar: 'جدول مهام الفتح والإغلاق والمراجعة في الروتين.' },
+        ],
+      },
+      {
+        label: { en: 'Import & Data', fr: 'Import & Données', ar: 'الاستيراد والبيانات' },
+        value: { en: 'CSV & Files', fr: 'CSV & Exports', ar: 'CSV وتصدير' },
+        description: {
+          en: 'Bring existing lists via CSV import where supported, attach PDF/Excel/CSV files to records, and export anytime.',
+          fr: 'Importez vos listes en CSV là où disponible, joignez vos fichiers PDF/Excel/CSV et exportez vos données à tout moment.',
+          ar: 'استورد قوائمك عبر CSV وأرفق ملفات PDF أو Excel وصدّر تقاريرك متى شئت.',
+        },
+        steps: [
+          { en: 'Import member lists directly from CSV inside Membership.', fr: 'Importez vos adhérents en CSV depuis le module Abonnements.', ar: 'استورد قوائم الأعضاء عبر CSV من وحدة الاشتراكات.' },
+          { en: 'Attach PDF, Excel, CSV, or image files on any record.', fr: 'Ajoutez pièces PDF, Excel, CSV ou images sur vos fiches.', ar: 'أرفق ملفات PDF وExcel وCSV والصور على أي سجل.' },
+          { en: 'Export clean CSV tables or printable reports per branch.', fr: 'Exportez tableaux CSV et rapports imprimables par agence.', ar: 'صدّر جداول CSV وتقارير للطباعة لكل فرع.' },
+        ],
+      },
+      {
+        label: { en: 'Print & QR', fr: 'Impression & QR', ar: 'الطباعة وQR' },
+        value: { en: 'A4 & Thermal', fr: 'A4 & Tickets', ar: 'A4 وحراري' },
+        description: {
+          en: 'Issue clean A4 invoices and thermal receipts, print warehouse barcode labels, and verify clients with QR passes.',
+          fr: 'Émettez factures A4 et tickets thermiques, imprimez des étiquettes codes-barres et vérifiez vos clients par QR.',
+          ar: 'أصدر فواتير A4 وإيصالات حرارية واطبع الباركود وتحقق من العملاء عبر QR.',
+        },
+        steps: [
+          { en: 'Generate A4 statements or thermal receipts from checkout.', fr: 'Générez factures A4 ou tickets depuis la caisse.', ar: 'أصدر فواتير A4 أو إيصالات مباشرة من نقطة البيع.' },
+          { en: 'Print SKU barcode labels straight from the WMS module.', fr: 'Imprimez vos codes-barres depuis le module Stock (WMS).', ar: 'اطبع ملصقات الباركود مباشرة من شاشة المستودع.' },
+          { en: 'Scan QR or NFC passes with the camera to verify records.', fr: 'Scannez les passes QR/NFC à la caméra pour vérifier.', ar: 'امسح بطاقات QR أو NFC بالكاميرا للتحقق الفوري.' },
+        ],
+      },
+      {
+        label: { en: 'Offline & Sync', fr: 'Hors ligne', ar: 'العمل بلا نت' },
+        value: { en: 'Auto-sync', fr: 'Sync auto', ar: 'مزامنة تلقائية' },
+        description: {
+          en: 'Keep registering sales, tasks, and updates during internet outages — queued actions sync cleanly once back online.',
+          fr: 'Continuez ventes, tâches et suivis pendant les coupures : vos actions en attente se synchronisent dès le retour réseau.',
+          ar: 'واصل المبيعات والمهام أثناء انقطاع الإنترنت وتُزامن العمليات تلقائياً فور عودة الاتصال.',
+        },
+        steps: [
+          { en: 'Work normally in your browser even when the signal drops.', fr: 'Travaillez normalement même si la connexion coupe.', ar: 'اعمل بشكل طبيعي حتى عند انقطاع الشبكة.' },
+          { en: 'New actions are safely queued on your device locally.', fr: 'Les opérations sont conservées localement en attente.', ar: 'تُحفظ العمليات الجديدة محلياً على جهازك بأمان.' },
+          { en: 'Reconnect to push and reconcile queued updates automatically.', fr: 'Reconnectez-vous pour synchroniser automatiquement.', ar: 'أعد الاتصال ليتم رفع التحديثات ومطابقتها تلقائياً.' },
+        ],
+      },
+      {
+        label: { en: 'Accounting', fr: 'Compta SCF', ar: 'المحاسبة والتقارير' },
+        value: { en: 'SCF Ledger', fr: 'Journaux SCF', ar: 'دفاتر SCF' },
+        description: {
+          en: 'Track operations in built-in SCF journals and the general ledger, add manual entries, and lock closed periods.',
+          fr: 'Suivez vos opérations dans les journaux SCF et le grand livre, saisissez des écritures et clôturez vos périodes.',
+          ar: 'تابع العمليات في يوميات SCF ودفتر الأستاذ وأضف القيود اليدوية وأقفل الفترات.',
+        },
+        steps: [
+          { en: 'Daily operations post automatically into SCF journals.', fr: 'Vos opérations alimentent automatiquement les journaux SCF.', ar: 'تُسجل العمليات اليومية تلقائياً في يوميات SCF.' },
+          { en: 'Filter the general ledger by date range, account, or site.', fr: 'Filtrez le grand livre par période, compte ou agence.', ar: 'صفّ دفتر الأستاذ حسب الفترة أو الحساب أو الفرع.' },
+          { en: 'Close periods and export CSV or printable statements.', fr: 'Clôturez la période et exportez CSV ou états imprimables.', ar: 'أقفل الفترة وصدّر تقارير CSV أو نسخاً للطباعة.' },
+        ],
+      },
+      {
+        label: { en: 'Security & Access', fr: 'Sécurité & Accès', ar: 'الأمان والصلاحيات' },
+        value: { en: 'RBAC · 2FA', fr: 'RBAC · 2FA', ar: 'أدوار و2FA' },
+        description: {
+          en: 'Control every screen with role-based permissions, read-only auditor mode, encrypted owner 2FA, and optional PIN lock.',
+          fr: 'Contrôlez chaque écran par rôle, mode auditeur en lecture seule, 2FA propriétaire chiffrée et code PIN optionnel.',
+          ar: 'تحكم بكل شاشة عبر الصلاحيات ووضع المدقق والتحقق الثنائي المشفر وقفل PIN.',
+        },
+        steps: [
+          { en: 'Invite staff and assign screen rights in Roles & Access.', fr: 'Invitez vos équipes et réglez les droits par rôle.', ar: 'ادعُ الموظفين واضبط الصلاحيات من الأدوار.' },
+          { en: 'Turn on TOTP 2FA and optional PIN lock in Security.', fr: 'Activez la 2FA TOTP et le verrouillage PIN dans Sécurité.', ar: 'فعّل التحقق الثنائي وقفل PIN من إعدادات الأمان.' },
+          { en: 'Revoke sessions, devices, or API keys in one click.', fr: 'Révoquez sessions, appareils ou clés API en un clic.', ar: 'أوقف أي جلسة أو جهاز أو مفتاح وصول بنقرة واحدة.' },
+        ],
+      },
+      {
+        label: { en: 'AI & Messaging', fr: 'IA & Messages', ar: 'الذكاء والرسائل' },
+        value: { en: 'MCP · WhatsApp', fr: 'MCP · WhatsApp', ar: 'MCP وواتساب' },
+        description: {
+          en: 'Automate WhatsApp or Brevo email reminders with quiet hours and link Claude, ChatGPT, or Cursor via scoped MCP keys.',
+          fr: 'Automatisez vos rappels WhatsApp ou Brevo avec heures calmes et connectez Claude, ChatGPT ou Cursor via clés MCP.',
+          ar: 'فعّل تذكيرات واتساب وبريد Brevo بساعات هدوء واربط Claude وCursor بمفاتيح MCP.',
+        },
+        steps: [
+          { en: 'Set WhatsApp or Brevo templates and quiet hours.', fr: 'Configurez modèles WhatsApp ou Brevo et heures calmes.', ar: 'جهز قوالب واتساب أو البريد وساعات الهدوء.' },
+          { en: 'Generate a scoped, revocable key in AI Agents (MCP).', fr: 'Créez une clé limitée et révocable dans Agents IA (MCP).', ar: 'أنشئ مفتاحاً مقيداً وقابلاً للإيقاف في وكلاء MCP.' },
+          { en: 'Review AI activity logs and keep sensitive data redacted.', fr: 'Contrôlez le journal IA : données sensibles masquées.', ar: 'راجع سجل الوكلاء مع حجب البيانات الحساسة.' },
         ],
       },
     ],
@@ -676,7 +703,7 @@ const CHAPTERS: ReadonlyArray<ChapterSpec> = [
     ctaBg: '#14110F',
     ctaInk: '#FFFFFF',
     isDark: false,
-    dotColor: '#C9461F',
+    dotColor: '#FFFFFF',
   },
 ];
 
@@ -684,6 +711,7 @@ export interface AuthValueDockProps {
   language: SupportedLanguage;
   enabled?: boolean;
   primaryCtaLabel?: string;
+  primaryCtaSound?: 'action' | 'none';
   onPrimaryCta?: () => void;
   children: React.ReactNode;
 }
@@ -692,13 +720,19 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
   language,
   enabled = true,
   primaryCtaLabel,
+  primaryCtaSound = 'none',
   onPrimaryCta,
   children,
 }) => {
   const isAr = language === 'ar';
   const isFr = language === 'fr';
   const displayFont = isAr ? 'var(--auth-font-display-ar)' : 'var(--auth-font-display)';
+  const bodyFont = isAr ? 'var(--auth-font-body-ar)' : 'var(--auth-font-body)';
 
+  const [isDockRevealed, setIsDockRevealed] = useState(false);
+  const [helpModalOpen, setHelpModalOpen] = useState(false);
+  const [waveActive, setWaveActive] = useState(false);
+  const [waveIndex, setWaveIndex] = useState(-1);
   const [activeChapter, setActiveChapter] = useState<ChapterId | null>(null);
   const [renderedChapterId, setRenderedChapterId] = useState<ChapterId>('teamwork');
   const [isSwitching, setIsSwitching] = useState(false);
@@ -709,8 +743,46 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
 
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const colBtnRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const dockNavRef = useRef<HTMLElement | null>(null);
+  const revealTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const revealCursorRef = useRef<{ x: number; y: number } | null>(null);
   const activeChapterRef = useRef<ChapterId | null>(null);
   activeChapterRef.current = activeChapter;
+
+  const stopWave = useCallback(() => {
+    setWaveActive(false);
+    setWaveIndex(-1);
+    revealCursorRef.current = null;
+  }, []);
+
+  const revealDock = useCallback((e?: React.MouseEvent<HTMLButtonElement>) => {
+    if (e && (e.clientX !== 0 || e.clientY !== 0)) {
+      revealCursorRef.current = { x: e.clientX, y: e.clientY };
+    } else {
+      revealCursorRef.current = null;
+    }
+    setIsDockRevealed(true);
+    setWaveIndex(-1);
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
+        document.documentElement.getAttribute('data-atr-motion') === 'off');
+    setWaveActive(!prefersReduced);
+  }, []);
+
+  const hideDock = useCallback((returnFocus = false) => {
+    setActiveChapter(null);
+    setIsSwitching(false);
+    setIsDockRevealed(false);
+    setWaveActive(false);
+    setWaveIndex(-1);
+    revealCursorRef.current = null;
+    if (returnFocus) {
+      window.setTimeout(() => {
+        revealTriggerRef.current?.focus();
+      }, 40);
+    }
+  }, []);
 
   const closeSheet = useCallback((returnFocus = false) => {
     const prev = activeChapterRef.current;
@@ -728,18 +800,87 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
     if (!enabled) {
       setActiveChapter(null);
       setIsSwitching(false);
+      setIsDockRevealed(false);
+      setWaveActive(false);
+      setWaveIndex(-1);
+      revealCursorRef.current = null;
       return;
     }
-    if (activeChapter === null) return;
+    if (activeChapter === null && !isDockRevealed) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
-        closeSheet(true);
+        if (activeChapter !== null) {
+          closeSheet(true);
+        } else if (isDockRevealed) {
+          hideDock(true);
+        }
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [enabled, activeChapter, closeSheet]);
+  }, [enabled, activeChapter, isDockRevealed, closeSheet, hideDock]);
+
+  useEffect(() => {
+    if (!enabled || !isDockRevealed || !waveActive || activeChapter !== null) {
+      if (waveIndex !== -1) setWaveIndex(-1);
+      return;
+    }
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
+        document.documentElement.getAttribute('data-atr-motion') === 'off');
+    if (prefersReduced) {
+      setWaveActive(false);
+      setWaveIndex(-1);
+      return;
+    }
+
+    const totalTiles = CHAPTERS.length + 1;
+    let timerId: number | null = null;
+    let cancelled = false;
+
+    const scheduleStep = (idx: number, delay: number) => {
+      timerId = window.setTimeout(() => {
+        if (cancelled) return;
+        if (idx < totalTiles) {
+          setWaveIndex(idx);
+          scheduleStep(idx + 1, 190);
+        } else {
+          setWaveIndex(-1);
+          scheduleStep(0, 1150);
+        }
+      }, delay);
+    };
+
+    scheduleStep(0, 460);
+
+    return () => {
+      cancelled = true;
+      if (timerId !== null) window.clearTimeout(timerId);
+    };
+  }, [enabled, isDockRevealed, waveActive, activeChapter]);
+
+  useEffect(() => {
+    if (!enabled || !activeChapter) return;
+    const idx = CHAPTERS.findIndex((c) => c.id === activeChapter);
+    if (idx < 0) return;
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
+        document.documentElement.getAttribute('data-atr-motion') === 'off');
+    const behavior: ScrollBehavior = prefersReduced ? 'auto' : 'smooth';
+    const raf = window.requestAnimationFrame(() => {
+      tabRefs.current[idx]?.scrollIntoView({ behavior, inline: 'nearest', block: 'nearest' });
+    });
+    const timer = window.setTimeout(() => {
+      tabRefs.current[idx]?.scrollIntoView({ behavior, inline: 'nearest', block: 'nearest' });
+    }, 260);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+  }, [enabled, activeChapter]);
 
   const renderedChapter = useMemo(
     () => CHAPTERS.find((c) => c.id === renderedChapterId) || CHAPTERS[0],
@@ -752,8 +893,13 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
 
   const isSheetOpen = activeChapter !== null;
   const chapterAnimDir = (isAr ? -switchDir : switchDir) >= 0 ? 'next' : 'prev';
+  const activeRow = renderedChapter.exampleRows[openColumnIdx] || renderedChapter.exampleRows[0];
 
   const openChapter = (id: ChapterId) => {
+    stopWave();
+    if (!isDockRevealed) {
+      setIsDockRevealed(true);
+    }
     if (activeChapter === id) {
       closeSheet(false);
       return;
@@ -773,6 +919,18 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
     setActiveChapter(id);
     setOpenColumnIdx(0);
     setColStepsOpen(false);
+  };
+
+  const handleDockPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (!waveActive) return;
+    const origin = revealCursorRef.current;
+    if (!origin) {
+      stopWave();
+      return;
+    }
+    if (Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > 8) {
+      stopWave();
+    }
   };
 
   const handleToggleChapter = (id: ChapterId) => {
@@ -837,12 +995,21 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
     }
   };
 
+  const handleDockWheel = (e: React.WheelEvent<HTMLElement>) => {
+    const el = dockNavRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth + 1) return;
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      el.scrollLeft += isAr ? -e.deltaY : e.deltaY;
+    }
+  };
+
   return (
     <div className="relative flex-1 min-h-0 w-full flex flex-col overflow-hidden bg-transparent">
-      {/* Locked Auth Stage (full viewport height behind floating dock; never shifts or swaps DOM when the drop-up floats in) */}
+      {/* Locked Auth Stage (full viewport height behind floating dock; expands cleanly when dock is hidden) */}
       <div
         aria-hidden={isSheetOpen ? 'true' : undefined}
-        className="relative z-10 flex-1 min-h-0 w-full flex flex-col overflow-hidden pb-[82px] sm:pb-[94px]"
+        data-dock-revealed={isDockRevealed ? 'true' : 'false'}
+        className="atrium-dock-stage relative z-10 flex-1 min-h-0 w-full flex flex-col overflow-hidden"
       >
         {children}
       </div>
@@ -866,7 +1033,9 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
         aria-hidden={!isSheetOpen}
         data-open={isSheetOpen ? 'true' : 'false'}
         data-switching={isSwitching ? 'true' : 'false'}
-        className="atrium-dock-sheet-shell absolute inset-x-2.5 sm:inset-x-4 bottom-[86px] sm:bottom-[98px] z-40 h-[430px] sm:h-[396px] max-h-[calc(100%-104px)] sm:max-h-[calc(100%-116px)] flex flex-col"
+        data-no-edge-nav="true"
+        data-sound="none"
+        className="atrium-dock-sheet-shell absolute inset-x-2.5 sm:inset-x-4 bottom-[100px] sm:bottom-[118px] z-[42] h-[430px] sm:h-[388px] max-h-[calc(100%-118px)] sm:max-h-[calc(100%-136px)] flex flex-col"
       >
         <div
           style={{
@@ -874,6 +1043,7 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
             color: renderedChapter.ink,
             borderColor: renderedChapter.hairline,
           }}
+          data-dark={renderedChapter.isDark ? 'true' : 'false'}
           className="atrium-dock-sheet-card flex-1 min-h-0 rounded-[var(--r-panel,24px)] border overflow-y-auto sm:overflow-hidden flex flex-col"
         >
           <div className="atrium-dock-sheet-body flex-1 min-h-0 w-full flex flex-col">
@@ -882,32 +1052,26 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
               data-dir={isSwitching ? chapterAnimDir : undefined}
               className={`${
                 isSwitching ? 'atrium-chapter-enter ' : ''
-              }flex-1 min-h-0 w-full px-5 pt-5 pb-4 sm:px-7 sm:pt-5 sm:pb-4 flex flex-col justify-between gap-3.5`}
+              }flex-1 min-h-0 w-full px-5 pt-5 pb-5 sm:px-7 sm:pt-6 sm:pb-6 flex flex-col justify-between gap-4`}
             >
-              {/* Single top header row: title + inline tagline (left), Sign in/up CTA + Fermer (right) */}
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 shrink-0">
-                <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1 min-w-0">
-                  <h2
-                    style={{
-                      fontFamily: displayFont,
-                      letterSpacing: isAr ? 0 : '-0.025em',
-                    }}
-                    className="text-[clamp(26px,2.5vw,32px)] leading-[1.05] font-bold shrink-0"
-                  >
-                    {renderedChapter.label[language]}
-                  </h2>
-                  <p
-                    style={{ color: renderedChapter.mutedInk }}
-                    className="text-[14px] sm:text-[15px] leading-[1.35] font-normal"
-                  >
-                    {renderedChapter.tagline[language]}
-                  </p>
-                </div>
+              {/* Single top header row: active column title (left), primary CTA + X (right) */}
+              <div className="flex items-center justify-between gap-x-4 gap-y-2 shrink-0 min-h-[40px]">
+                <h2
+                  key={`${renderedChapter.id}-hdr-${openColumnIdx}`}
+                  style={{
+                    fontFamily: displayFont,
+                    letterSpacing: isAr ? 0 : '-0.028em',
+                  }}
+                  className="atrium-sheet-col-title text-[clamp(24px,2.45vw,32px)] leading-[1.08] font-bold min-w-0 truncate"
+                >
+                  {activeRow.label[language]}
+                </h2>
 
                 <div className="flex items-center gap-2 shrink-0">
                   {primaryCtaLabel && onPrimaryCta && (
                     <button
                       type="button"
+                      data-sound={primaryCtaSound}
                       tabIndex={isSheetOpen ? 0 : -1}
                       onClick={() => {
                         closeSheet(false);
@@ -916,15 +1080,17 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
                       style={{
                         backgroundColor: renderedChapter.ctaBg,
                         color: renderedChapter.ctaInk,
+                        fontFamily: bodyFont,
+                        letterSpacing: isAr ? 0 : '-0.005em',
                       }}
-                      className="h-[38px] px-4 sm:px-5 rounded-[var(--r-ctl,12px)] text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer hover:opacity-90 active:scale-[0.98] transition-transform focus-visible:outline-2 focus-visible:outline-[#C9461F] focus-visible:outline-offset-2"
+                      className="group h-[40px] px-5 rounded-[var(--r-ctl,12px)] border-0 text-[15px] leading-none font-semibold whitespace-nowrap inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer transition-[opacity,background-color,box-shadow] duration-150 hover:opacity-90 active:opacity-80"
                     >
                       <span>{primaryCtaLabel}</span>
                       <ArrowRight
-                        size={14}
-                        strokeWidth={2}
+                        size={15}
+                        strokeWidth={1.8}
                         aria-hidden="true"
-                        className={isAr ? 'rotate-180' : ''}
+                        className="shrink-0 transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-[3px] rtl:rotate-180 rtl:group-hover:-translate-x-[3px]"
                       />
                     </button>
                   )}
@@ -932,37 +1098,34 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
                   <button
                     type="button"
                     tabIndex={isSheetOpen ? 0 : -1}
+                    aria-label={isAr ? 'إغلاق' : isFr ? 'Fermer' : 'Close'}
+                    title={isAr ? 'إغلاق' : isFr ? 'Fermer' : 'Close'}
                     onClick={() => closeSheet(true)}
-                    style={
-                      primaryCtaLabel && onPrimaryCta
-                        ? {
-                            backgroundColor: 'transparent',
-                            color: renderedChapter.ink,
-                            borderColor: renderedChapter.hairline,
-                          }
-                        : {
-                            backgroundColor: renderedChapter.ctaBg,
-                            color: renderedChapter.ctaInk,
-                            borderColor: 'transparent',
-                          }
-                    }
-                    className={`h-[38px] px-4 rounded-[var(--r-ctl,12px)] text-[13.5px] font-medium border inline-flex items-center justify-center shrink-0 cursor-pointer active:scale-[0.98] transition-transform focus-visible:outline-2 focus-visible:outline-[#C9461F] focus-visible:outline-offset-2 ${
-                      primaryCtaLabel && onPrimaryCta
-                        ? renderedChapter.isDark
-                          ? 'hover:bg-white/10'
-                          : 'hover:bg-black/[0.06]'
-                        : 'hover:opacity-90 font-semibold'
+                    style={{
+                      color: renderedChapter.ink,
+                      fontFamily: bodyFont,
+                    }}
+                    className={`w-[40px] h-[40px] rounded-[var(--r-ctl,12px)] border-0 inline-flex items-center justify-center shrink-0 cursor-pointer transition-[background-color,opacity,box-shadow] duration-150 ${
+                      renderedChapter.isDark
+                        ? 'bg-white/[0.10] hover:bg-white/[0.16] active:bg-white/[0.22]'
+                        : 'bg-black/[0.05] hover:bg-black/[0.09] active:bg-black/[0.13]'
                     }`}
                   >
-                    {isAr ? 'إغلاق' : isFr ? 'Fermer' : 'Close'}
+                    <X size={18} strokeWidth={1.9} aria-hidden="true" />
                   </button>
                 </div>
               </div>
 
-              {/* Full-width expanding accordion (fixed 260px height on desktop across all chapters) */}
-              <div className="flex-1 min-h-0 flex items-center">
+              {/* Full-width expanding accordion (column title lives in header when open, on spine when collapsed) */}
+              <div className="flex-1 min-h-0 flex items-stretch">
                 <div
-                  className={`${renderedChapter.exampleRows.length > 3 ? 'cols cols-16' : 'cols'} w-full`}
+                  className={`${
+                    renderedChapter.exampleRows.length > 10
+                      ? 'cols cols-16'
+                      : renderedChapter.exampleRows.length > 3
+                      ? 'cols cols-8'
+                      : 'cols'
+                  } w-full`}
                   style={
                     {
                       '--c': renderedChapter.bg,
@@ -990,33 +1153,44 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
                         >
                           {row.label[language]}
                         </button>
-                        <div>
-                          <div className="info">
-                            <strong>{row.value[language]}</strong>
-                            <p>{row.description[language]}</p>
+                        <div className="sub-body">
+                          <div className="sub-top">
+                            <strong className="sub-value">{row.value[language]}</strong>
+                            <div className="sub-fold sub-fold-desc" aria-hidden={isStepsVisible}>
+                              <div className="sub-fold-inner">
+                                <p className="sub-desc">{row.description[language]}</p>
+                              </div>
+                            </div>
+                            <div className="sub-fold sub-fold-steps" aria-hidden={!isStepsVisible}>
+                              <div className="sub-fold-inner">
+                                <ol className="sub-steps">
+                                  {row.steps.map((step, sIdx) => (
+                                    <li key={sIdx}>{step[language]}</li>
+                                  ))}
+                                </ol>
+                              </div>
+                            </div>
                           </div>
-                          <ol>
-                            {row.steps.map((step, sIdx) => (
-                              <li key={sIdx}>{step[language]}</li>
-                            ))}
-                          </ol>
                           <button
                             type="button"
-                            tabIndex={isSheetOpen ? 0 : -1}
+                            tabIndex={isSheetOpen && isColOpen ? 0 : -1}
+                            aria-expanded={isStepsVisible}
                             className="how"
                             onClick={() => setColStepsOpen((v) => !v)}
                           >
-                            {isStepsVisible
-                              ? isAr
-                                ? 'رجوع'
+                            <span>
+                              {isAr
+                                ? 'كيف يعمل ذلك'
                                 : isFr
-                                ? 'Revenir'
-                                : 'Back'
-                              : isAr
-                              ? 'كيف يعمل ذلك'
-                              : isFr
-                              ? 'Comment ça marche'
-                              : 'How it works'}
+                                ? 'Comment ça marche'
+                                : 'How it works'}
+                            </span>
+                            <ChevronDown
+                              size={15}
+                              strokeWidth={2}
+                              aria-hidden="true"
+                              className="how-chevron"
+                            />
                           </button>
                         </div>
                       </div>
@@ -1025,33 +1199,145 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
                 </div>
               </div>
 
-              {/* Footer caption grounded in real Atrium modules */}
-              <div className="flex items-center justify-between gap-4 shrink-0">
-                <p
-                  style={{ color: renderedChapter.mutedInk }}
-                  className="text-[12px] leading-[16px] font-normal truncate"
-                >
-                  {renderedChapter.footnote[language]}
-                </p>
-              </div>
+              {/* Trades-only contact link */}
+              {renderedChapter.id === 'trades' && (
+                <div className="flex items-center justify-end shrink-0 -mt-1">
+                  <button
+                    type="button"
+                    tabIndex={isSheetOpen ? 0 : -1}
+                    onClick={() => {
+                      closeSheet(false);
+                      setHelpModalOpen(true);
+                    }}
+                    style={{
+                      color: renderedChapter.ink,
+                      fontFamily: bodyFont,
+                      letterSpacing: isAr ? 0 : '-0.005em',
+                    }}
+                    className="group inline-flex items-center gap-1.5 px-2 py-1 -mx-2 rounded-[8px] border-0 bg-transparent text-[12.5px] sm:text-[13px] leading-none whitespace-nowrap cursor-pointer transition-opacity duration-150 opacity-85 hover:opacity-100"
+                  >
+                    <span style={{ color: renderedChapter.mutedInk }} className="font-normal">
+                      {isAr
+                        ? 'لم تجد نشاطك التجاري؟'
+                        : isFr
+                        ? 'Activité introuvable ?'
+                        : "Didn't find your category?"}
+                    </span>
+                    <span className="font-semibold underline underline-offset-4 decoration-white/35 group-hover:decoration-white/80">
+                      {isAr ? 'تواصل معنا' : isFr ? 'Contactez-nous' : 'Contact us'}
+                    </span>
+                    <ArrowRight
+                      size={13}
+                      strokeWidth={1.9}
+                      aria-hidden="true"
+                      className="shrink-0 transition-transform duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-[2px] rtl:rotate-180 rtl:group-hover:-translate-x-[2px]"
+                    />
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Floating 8-Box Bottom Dock (transparent wrapper — every tile floats directly on the onboarding background) */}
+      {/* Bare bottom trigger (floats directly on pure white canvas — no bar, no curved box, no pill) */}
+      <button
+        ref={revealTriggerRef}
+        type="button"
+        data-hidden={isDockRevealed ? 'true' : 'false'}
+        aria-expanded={isDockRevealed}
+        aria-controls="atrium-floating-dock-nav"
+        onClick={revealDock}
+        style={{ fontFamily: bodyFont }}
+        className="atrium-dock-trigger group absolute bottom-3.5 sm:bottom-5 left-1/2 z-[41] inline-flex items-center gap-2.5 px-2.5 py-1.5 text-[13.5px] leading-none whitespace-nowrap bg-transparent border-0 cursor-pointer rounded-[10px]"
+      >
+        <span aria-hidden="true" className="inline-flex items-center">
+          <span
+            data-sw="0"
+            style={{ backgroundColor: '#EAE3DB' }}
+            className="atrium-dock-swatch w-[10px] h-[10px] rounded-full ring-[1.5px] ring-white"
+          />
+          <span
+            data-sw="1"
+            style={{ backgroundColor: '#38322D' }}
+            className="atrium-dock-swatch -ms-1 w-[10px] h-[10px] rounded-full ring-[1.5px] ring-white"
+          />
+          <span
+            data-sw="2"
+            style={{ backgroundColor: '#0D0B0A' }}
+            className="atrium-dock-swatch -ms-1 w-[10px] h-[10px] rounded-full ring-[1.5px] ring-white"
+          />
+          <span
+            data-sw="3"
+            style={{ backgroundColor: '#B83D18' }}
+            className="atrium-dock-swatch -ms-1 w-[10px] h-[10px] rounded-full ring-[1.5px] ring-white"
+          />
+        </span>
+
+        <span className="inline-flex items-center gap-1.5">
+          <span
+            style={{
+              fontFamily: displayFont,
+              letterSpacing: isAr ? 0 : '-0.015em',
+            }}
+            className="font-bold text-[#14110F]"
+          >
+            {isAr ? 'اكتشف أتريوم' : isFr ? 'Découvrez Atrium' : 'Discover Atrium'}
+          </span>
+          <span aria-hidden="true" className="text-[#B8B2AB]">
+            ·
+          </span>
+          <span className="font-normal text-[#6E6862] transition-colors duration-150 group-hover:text-[#14110F]">
+            {isAr ? 'انقر للكشف' : isFr ? 'Cliquez pour révéler' : 'Click to uncover'}
+          </span>
+        </span>
+
+        <ChevronUp
+          size={14}
+          strokeWidth={1.9}
+          aria-hidden="true"
+          className="atrium-dock-trigger-chevron text-[#6E6862] transition-colors duration-150 group-hover:text-[#14110F] shrink-0"
+        />
+      </button>
+
+      {/* Quiet dismiss link floating directly above the uncovered dock row */}
+      <button
+        type="button"
+        data-visible={isDockRevealed && !isSheetOpen ? 'true' : 'false'}
+        tabIndex={isDockRevealed && !isSheetOpen ? 0 : -1}
+        aria-hidden={!isDockRevealed || isSheetOpen}
+        onClick={() => hideDock(true)}
+        style={{ fontFamily: bodyFont }}
+        className="atrium-dock-hide-btn absolute bottom-[100px] sm:bottom-[120px] left-1/2 z-[41] inline-flex items-center gap-1 px-2.5 py-1 text-[12px] leading-none font-medium text-[#6E6862] hover:text-[#14110F] bg-transparent border-0 cursor-pointer rounded-[8px]"
+      >
+        <span>{isAr ? 'إخفاء' : isFr ? 'Masquer' : 'Hide'}</span>
+        <ChevronDown size={13} strokeWidth={1.9} aria-hidden="true" />
+      </button>
+
+      {/* Floating 8-Box Bottom Dock (starts hidden; rises with staggered wave on click; wave stops immediately when user hovers or interacts) */}
       <nav
+        id="atrium-floating-dock-nav"
+        ref={dockNavRef}
+        data-no-edge-nav="true"
+        data-sound="none"
+        aria-hidden={!isDockRevealed}
+        onWheel={handleDockWheel}
+        onPointerMove={handleDockPointerMove}
+        onFocusCapture={stopWave}
         aria-label={isAr ? 'استكشاف أتريوم' : isFr ? 'Explorer Atrium' : 'Explore Atrium'}
-        className="pointer-events-auto md:pointer-events-none absolute inset-x-0 bottom-0 z-40 w-full px-2.5 sm:px-4 pb-2.5 sm:pb-3 flex items-stretch gap-1.5 sm:gap-2 overflow-x-auto md:overflow-visible snap-x snap-mandatory bg-transparent"
+        className={`atrium-dock-scroll absolute inset-x-0 bottom-0 z-40 w-full px-2.5 sm:px-4 pt-1.5 pb-2 sm:pb-2.5 flex items-end gap-1.5 sm:gap-2 overflow-x-auto overflow-y-hidden snap-x snap-proximity bg-transparent ${
+          isDockRevealed ? 'pointer-events-auto' : 'pointer-events-none'
+        }`}
       >
         <div
           role="tablist"
           aria-orientation="horizontal"
-          className="pointer-events-auto flex items-stretch gap-1.5 sm:gap-2 flex-[7] min-w-0"
+          className="atrium-dock-lane pointer-events-none flex items-end gap-1.5 sm:gap-2 grow-[7] shrink-0"
         >
           {CHAPTERS.map((ch, idx) => {
             const isActive = ch.id === activeChapter;
-            const targetFlexGrow = isActive ? 2.8 : 1;
+            const isWaveCrest = isDockRevealed && waveActive && activeChapter === null && waveIndex === idx;
+            const targetFlexGrow = isActive ? 5 : 1;
 
             return (
               <button
@@ -1063,30 +1349,42 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
                 type="button"
                 role="tab"
                 data-sq="tile"
+                data-sq-border="none"
+                data-revealed={isDockRevealed ? 'true' : 'false'}
+                data-wave={isWaveCrest ? 'true' : 'false'}
                 data-active={isActive ? 'true' : 'false'}
                 data-dark={ch.isDark ? 'true' : 'false'}
                 aria-selected={isActive}
                 aria-controls={`auth-dock-panel-${ch.id}`}
-                tabIndex={isActive || (activeChapter === null && idx === 0) ? 0 : -1}
+                tabIndex={
+                  isDockRevealed && (isActive || (activeChapter === null && idx === 0)) ? 0 : -1
+                }
                 onClick={() => handleToggleChapter(ch.id)}
                 onKeyDown={(e) => handleDockKeyDown(e, idx)}
-                style={{
-                  backgroundColor: ch.bg,
-                  color: ch.ink,
-                  flexGrow: targetFlexGrow,
-                  flexBasis: 0,
-                }}
-                className="atrium-dock-tile relative min-w-[116px] md:min-w-[88px] snap-start h-[64px] sm:h-[74px] px-3 sm:px-4 rounded-[var(--r-tile,12px)] flex items-center justify-start text-start shrink-0 md:shrink overflow-hidden cursor-pointer focus-visible:outline-2 focus-visible:outline-[#C9461F] focus-visible:outline-offset-2"
+                style={
+                  {
+                    backgroundColor: ch.bg,
+                    color: ch.ink,
+                    flexGrow: targetFlexGrow,
+                    flexBasis: 0,
+                    '--dock-idx': idx,
+                  } as React.CSSProperties
+                }
+                className={`atrium-dock-tile relative snap-start scroll-mx-3 sm:scroll-mx-4 rounded-[var(--r-tile,12px)] flex items-center justify-start text-start shrink-0 overflow-hidden cursor-pointer ${
+                  isActive
+                    ? 'min-w-[310px] sm:min-w-[440px] md:min-w-[540px] px-4 sm:px-5'
+                    : 'min-w-[104px] sm:min-w-[116px] lg:min-w-[126px] px-3 sm:px-3.5'
+                }`}
               >
                 <span
                   style={{
                     fontFamily: displayFont,
                     letterSpacing: isAr ? 0 : '-0.015em',
                   }}
-                  className={`block w-full text-start leading-[1.1] whitespace-nowrap truncate ${
+                  className={`block w-full text-start leading-[1.45] font-bold whitespace-nowrap truncate ${
                     isActive
-                      ? 'text-[20px] sm:text-[24px] font-bold pe-5'
-                      : 'text-[13.5px] sm:text-[14px] font-normal'
+                      ? 'text-[22px] sm:text-[26px] pe-6'
+                      : 'text-[13.5px] sm:text-[14.5px]'
                   }`}
                 >
                   {ch.label[language]}
@@ -1095,7 +1393,8 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
                 <span
                   aria-hidden="true"
                   style={{
-                    backgroundColor: ch.dotColor,
+                    backgroundColor: '#FFFFFF',
+                    boxShadow: ch.isDark ? 'none' : '0 0 0 1px rgba(13, 11, 9, 0.12)',
                     opacity: isActive ? 1 : 0,
                     transform: isActive ? 'translateY(-50%) scale(1)' : 'translateY(-50%) scale(0.35)',
                   }}
@@ -1112,22 +1411,34 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
           target="_blank"
           rel="noopener noreferrer"
           data-sq="tile"
+          data-sq-border="none"
+          data-revealed={isDockRevealed ? 'true' : 'false'}
+          data-wave={
+            isDockRevealed && waveActive && activeChapter === null && waveIndex === CHAPTERS.length
+              ? 'true'
+              : 'false'
+          }
           data-active="false"
           data-dark="true"
-          style={{
-            backgroundColor: '#B83D18',
-            color: '#FFFFFF',
-            flexGrow: 1.35,
-            flexBasis: 0,
-          }}
-          className="pointer-events-auto atrium-dock-tile relative min-w-[172px] md:min-w-[162px] snap-start h-[64px] sm:h-[74px] px-3.5 sm:px-4 rounded-[var(--r-tile,12px)] flex items-center justify-between gap-2 text-start shrink-0 overflow-hidden cursor-pointer no-underline focus-visible:outline-2 focus-visible:outline-[#FFFFFF] focus-visible:outline-offset-2"
+          tabIndex={isDockRevealed ? 0 : -1}
+          onClick={stopWave}
+          style={
+            {
+              backgroundColor: '#B83D18',
+              color: '#FFFFFF',
+              flexGrow: 1,
+              flexBasis: 'auto',
+              '--dock-idx': CHAPTERS.length,
+            } as React.CSSProperties
+          }
+          className="atrium-dock-tile relative min-w-[152px] sm:min-w-[168px] snap-start scroll-mx-3 sm:scroll-mx-4 px-3 sm:px-4 rounded-[var(--r-tile,12px)] flex items-center justify-between gap-2 text-start shrink-0 overflow-hidden cursor-pointer no-underline"
         >
           <span
             style={{
               fontFamily: displayFont,
               letterSpacing: isAr ? 0 : '-0.015em',
             }}
-            className="text-[13.5px] sm:text-[14px] font-bold leading-[1.1] whitespace-nowrap truncate"
+            className="text-[13.5px] sm:text-[14.5px] font-bold leading-[1.45] whitespace-nowrap truncate"
           >
             {isAr
               ? 'تعاون معنا'
@@ -1143,6 +1454,12 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
           />
         </a>
       </nav>
+
+      <CategoryHelpModal
+        isOpen={helpModalOpen}
+        onClose={() => setHelpModalOpen(false)}
+        language={language}
+      />
     </div>
   );
 };

@@ -1330,6 +1330,117 @@ html[data-atr-motion="off"] .atr-loader-rim {
   }
 }
 
+/* Floating onboarding boxes: remove the outer grouped container so each box floats directly on the background */
+.onb-floating-groups .onb-row-group {
+  background-color: transparent;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  gap: 8px;
+}
+
+.onb-floating-groups .onb-row-grid-2col {
+  gap: 8px;
+}
+
+.onb-floating-groups .onb-row-grid-2col > *:nth-child(2n) {
+  border-inline-start: 1px solid var(--onb-border);
+}
+
+.onb-floating-groups .onb-row-group > .onb-row,
+.onb-floating-groups .onb-row-group > .onb-form-row,
+.onb-floating-groups .onb-row-group > div:not(.onb-form-row) {
+  background-color: var(--onb-surface);
+  border: 1px solid var(--onb-border) !important;
+  border-radius: 14px;
+  box-shadow:
+    0 1px 1px rgba(20, 17, 15, 0.025),
+    0 2px 3px rgba(20, 17, 15, 0.025),
+    0 4px 8px -2px rgba(20, 17, 15, 0.03);
+  overflow: hidden;
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.onb-floating-groups .onb-row-group > div.overflow-x-auto {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.onb-floating-groups .onb-row-group > .onb-form-row {
+  background-color: var(--onb-row-bg);
+}
+
+.onb-floating-groups .onb-row-group > .onb-row::after,
+.onb-floating-groups .onb-row-group > .onb-form-row::after,
+.onb-floating-groups .onb-row-group > div::after {
+  display: none !important;
+}
+
+.onb-floating-groups .onb-row-group > .onb-row:hover:not(:disabled) {
+  background-color: var(--onb-surface);
+  border-color: rgba(20, 17, 15, 0.18) !important;
+  box-shadow:
+    0 1px 1px rgba(20, 17, 15, 0.03),
+    0 3px 6px rgba(20, 17, 15, 0.035),
+    0 6px 12px -3px rgba(20, 17, 15, 0.045);
+}
+
+.onb-floating-groups .onb-row-group > .onb-row:active:not(:disabled) {
+  background-color: var(--onb-pressed);
+}
+
+.onb-floating-groups .onb-row-group > .onb-row.is-selected {
+  background-color: var(--onb-surface);
+  border-color: rgba(20, 17, 15, 0.30) !important;
+  box-shadow:
+    0 1px 2px rgba(20, 17, 15, 0.035),
+    0 3px 6px rgba(20, 17, 15, 0.04),
+    0 8px 14px -4px rgba(20, 17, 15, 0.055);
+}
+
+.onb-floating-groups .onb-row-group > .onb-form-row:hover:not(:focus-within):not(.is-invalid):not(:has(:disabled)) {
+  border-color: rgba(20, 17, 15, 0.18) !important;
+}
+
+.onb-floating-groups .onb-row-group > .onb-form-row:focus-within:not(.is-invalid) {
+  border-color: rgba(20, 17, 15, 0.28) !important;
+  box-shadow:
+    0 1px 2px rgba(20, 17, 15, 0.03),
+    0 3px 6px rgba(20, 17, 15, 0.035),
+    0 6px 12px -3px rgba(20, 17, 15, 0.045);
+}
+
+.onb-floating-groups .onb-row-group > .onb-form-row.is-invalid {
+  border-color: rgba(201, 65, 20, 0.42) !important;
+}
+
+.onb-floating-groups .onb-row-group > div:not(.onb-form-row):has(> button[aria-pressed="true"]) {
+  border-color: rgba(20, 17, 15, 0.30) !important;
+  box-shadow:
+    0 1px 2px rgba(20, 17, 15, 0.035),
+    0 3px 6px rgba(20, 17, 15, 0.04),
+    0 8px 14px -4px rgba(20, 17, 15, 0.055);
+}
+
+.onb-floating-groups .onb-row-group > div:not(.onb-form-row):has(> input.onb-form-input:focus-visible) {
+  border-color: rgba(20, 17, 15, 0.28) !important;
+  box-shadow:
+    0 1px 2px rgba(20, 17, 15, 0.03),
+    0 3px 6px rgba(20, 17, 15, 0.035),
+    0 6px 12px -3px rgba(20, 17, 15, 0.045);
+}
+
+.onb-floating-groups .onb-row-group > div:not(.onb-form-row) > .onb-row {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.onb-floating-groups .onb-row-group > div:not(.onb-form-row) > .onb-row::after {
+  display: none !important;
+}
+
 /* Standard Apple choice row */
 .onb-row {
   position: relative;
@@ -1803,8 +1914,8 @@ input:focus-visible + .onb-checkbox {
 }
 
 .onb-btn-primary:focus-visible {
-  outline: 2px solid var(--onb-ink);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(20, 17, 15, 0.18);
 }
 
 .onb-btn-primary:disabled {
@@ -1843,8 +1954,8 @@ input:focus-visible + .onb-checkbox {
 }
 
 .onb-btn-secondary:focus-visible {
-  outline: 2px solid var(--onb-ink);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(20, 17, 15, 0.12);
 }
 
 .onb-btn-secondary:disabled {
@@ -1925,32 +2036,36 @@ input:focus-visible + .onb-checkbox {
 .onb-pure-white-shell button[data-ob-btn="google"],
 .onb-pure-white-shell button[data-ob-btn="referral"] {
   background: #FFFFFF !important;
-  border: 1px solid rgba(20, 17, 15, 0.12) !important;
-  box-shadow: none !important;
+  border: 1px solid rgba(20, 17, 15, 0.09) !important;
+  box-shadow:
+    0 1px 1px rgba(20, 17, 15, 0.025),
+    0 2px 4px rgba(20, 17, 15, 0.025) !important;
   color: #14110F !important;
   border-radius: 12px !important;
   transform: none;
+  transition: background-color 150ms ease, border-color 150ms ease;
 }
 
 .onb-pure-white-shell button[data-ob-btn="google"]:hover:not(:disabled),
 .onb-pure-white-shell button[data-ob-btn="referral"]:hover:not(:disabled) {
-  background: rgba(20, 17, 15, 0.025) !important;
-  border-color: rgba(20, 17, 15, 0.16) !important;
-  box-shadow: none !important;
+  background: #FAF9F7 !important;
+  border-color: rgba(20, 17, 15, 0.13) !important;
+  box-shadow:
+    0 1px 1px rgba(20, 17, 15, 0.03),
+    0 3px 6px rgba(20, 17, 15, 0.04) !important;
   transform: none;
 }
 
 .onb-pure-white-shell button[data-ob-btn="google"]:active:not(:disabled),
 .onb-pure-white-shell button[data-ob-btn="referral"]:active:not(:disabled) {
-  background: rgba(20, 17, 15, 0.055) !important;
+  background: #F4F2EE !important;
   box-shadow: none !important;
   transform: none;
 }
 
-.onb-pure-white-shell button:focus-visible {
-  outline: 2px solid #14110F !important;
-  outline-offset: 2px !important;
-  box-shadow: none !important;
+.onb-pure-white-shell button:not(.atrium-dock-tile):focus-visible {
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(20, 17, 15, 0.14) !important;
 }
 
 .onb-pure-white-shell [data-testid="onb-floating-nav"] button:not(#onb-step-11-launch):not([data-kind="continue"]):not(.onb-btn-primary):not([data-testid="onb-skip-discovery"]):not([data-testid="onb-skip-forfait-trial"]) {

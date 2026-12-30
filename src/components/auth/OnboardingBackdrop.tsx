@@ -16,6 +16,7 @@ export interface OnboardingBackdropProps {
   dir?: 'ltr' | 'rtl';
   isLaunching?: boolean;
   calmChroma?: number;
+  'data-sound'?: 'none' | 'action' | 'select';
   customTokens?: {
     base?: string;
     ember?: string;
@@ -43,6 +44,7 @@ export const OnboardingBackdrop: React.FC<OnboardingBackdropProps> = ({
   dir,
   isLaunching = false,
   calmChroma = 0,
+  'data-sound': dataSound,
   customTokens,
 }) => {
   const safeRib = Math.min(Math.max(ribPitch, 12), 20);
@@ -69,6 +71,7 @@ export const OnboardingBackdrop: React.FC<OnboardingBackdropProps> = ({
       data-mode={variant}
       data-stage={stageMode}
       data-launching={isLaunching ? 'true' : undefined}
+      data-sound={dataSound}
       style={styleOverrides}
       dir={dir}
     >

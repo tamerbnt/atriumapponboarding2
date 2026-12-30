@@ -607,6 +607,7 @@ export function classifySoundInteraction(target: EventTarget | null): 'action' |
 
   let cur: Element | null = target as Element;
   let hops = 0;
+  let inferredResult: 'action' | 'select' | null = null;
 
   while (cur && hops < 10) {
     const explicit = cur.getAttribute('data-sound');
@@ -615,35 +616,43 @@ export function classifySoundInteraction(target: EventTarget | null): 'action' |
     if (explicit === 'select') return 'select';
     if (explicit === 'action') return 'action';
 
-    if (isTextEditableElement(cur)) return null;
+    if (inferredResult === null) {
+      if (isTextEditableElement(cur)) return null;
 
-    const tag = cur.tagName.toLowerCase();
-    const role = (cur.getAttribute('role') || '').toLowerCase();
+      const tag = cur.tagName.toLowerCase();
+      const role = (cur.getAttribute('role') || '').toLowerCase();
 
-    if (tag === 'input') {
-      const type = (cur.getAttribute('type') || '').toLowerCase();
-      if (type === 'checkbox' || type === 'radio') return 'select';
-      if (type === 'button' || type === 'submit' || type === 'reset') return 'action';
-      return null;
+      if (tag === 'input') {
+        const type = (cur.getAttribute('type') || '').toLowerCase();
+        if (type === 'checkbox' || type === 'radio') inferredResult = 'select';
+        else if (type === 'button' || type === 'submit' || type === 'reset') inferredResult = 'action';
+        else return null;
+      } else if (tag === 'select' || SELECTION_ROLES.has(role) || cur.hasAttribute('data-atr-item')) {
+        inferredResult = 'select';
+      } else if (ACTION_ROLES.has(role) || tag === 'button' || tag === 'summary') {
+        inferredResult = 'action';
+      } else if (tag === 'a' && cur.hasAttribute('href')) {
+        inferredResult = 'action';
+      } else if (isInteractiveListElement(cur, tag, role)) {
+        inferredResult = 'select';
+      }
+
+      // Stop walking once we reach document root
+      if (tag === 'body' || tag === 'html') return inferredResult;
     }
 
-    if (tag === 'select') return 'select';
-    if (SELECTION_ROLES.has(role)) return 'select';
-    if (cur.hasAttribute('data-atr-item')) return 'select';
-
-    if (ACTION_ROLES.has(role)) return 'action';
-    if (tag === 'button' || tag === 'summary') return 'action';
-    if (tag === 'a' && cur.hasAttribute('href')) return 'action';
-
-    if (isInteractiveListElement(cur, tag, role)) return 'select';
-
-    // Stop walking once we reach document root or overlay backdrops without interactive semantics
-    if (tag === 'body' || tag === 'html') return null;
     cur = cur.parentElement;
     hops += 1;
   }
 
-  return null;
+  // Handle deep subtrees (>10 levels) muted by an ancestor data-sound="none"
+  if (inferredResult !== null && cur && typeof (cur as Element).closest === 'function') {
+    if (cur.closest('[data-sound="none"]')) {
+      return null;
+    }
+  }
+
+  return inferredResult;
 }
 
 let delegationInstalled = false;
