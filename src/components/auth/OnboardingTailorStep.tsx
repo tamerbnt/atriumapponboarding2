@@ -204,9 +204,9 @@ export const OnboardingTailorStep: React.FC<OnboardingTailorStepProps> = ({
           <section className="flex flex-col gap-2.5">
             <h2 className="text-[14px] leading-[20px] font-semibold tracking-[-0.01em] text-[var(--onb-ink)]">
               {isAr
-                ? 'كم فرعاً أو موقعاً تدير؟'
+                ? 'كم فرعاً أو مقراً تدير؟'
                 : isFr
-                ? 'Combien de sites ou d’agences gérez-vous ?'
+                ? 'Combien d’établissements ou d’agences gérez-vous ?'
                 : 'How many locations do you manage?'}
             </h2>
             <OnbRowGroup role="group">
@@ -216,16 +216,16 @@ export const OnboardingTailorStep: React.FC<OnboardingTailorStepProps> = ({
                 selected={answers.locations === 'single'}
                 label={
                   isAr
-                    ? 'موقع واحد فقط'
+                    ? 'فرع واحد فقط'
                     : isFr
-                    ? 'Un seul site'
+                    ? 'Un seul établissement'
                     : 'One location'
                 }
                 description={
                   isAr
                     ? 'يُخفي لوحة تقارير الفروع المتعددة لإبقاء الواجهة بسيطة.'
                     : isFr
-                    ? 'Masque les rapports multi-agences pour garder l’interface épurée.'
+                    ? 'Masque les rapports multi-succursales pour garder l’interface épurée.'
                     : 'Hides multi-branch reports to keep your menu focused.'
                 }
                 onClick={() => setLocations('single')}
@@ -237,9 +237,9 @@ export const OnboardingTailorStep: React.FC<OnboardingTailorStepProps> = ({
                 divider={false}
                 label={
                   isAr
-                    ? 'عدة فروع أو مواقع'
+                    ? 'عدة فروع أو مقرات'
                     : isFr
-                    ? 'Plusieurs sites ou agences'
+                    ? 'Plusieurs établissements ou agences'
                     : 'Multiple branches'
                 }
                 description={
@@ -314,7 +314,7 @@ export const OnboardingTailorStep: React.FC<OnboardingTailorStepProps> = ({
               {isAr
                 ? 'هل تحتاج إلى موقع إلكتروني أو صفحة حجز؟'
                 : isFr
-                ? 'Avez-vous besoin d’un site web intégré ?'
+                ? 'Avez-vous besoin d’un site internet intégré ?'
                 : 'Do you need a built-in website or booking page?'}
             </h2>
             <OnbRowGroup role="group">
@@ -324,14 +324,14 @@ export const OnboardingTailorStep: React.FC<OnboardingTailorStepProps> = ({
                 selected={answers.websiteMode === 'build'}
                 label={
                   isAr
-                    ? 'نعم، أريد إنشاء واحد في أتريوم'
+                    ? 'نعم، أريد إنشاء موقع إلكتروني في أتريوم'
                     : isFr
-                    ? 'Oui, créer mon site sur Atrium'
-                    : 'Yes, build one in Atrium'
+                    ? 'Oui, créer mon site internet sur Atrium'
+                    : 'Yes, build a website in Atrium'
                 }
                 description={
                   isAr
-                    ? 'يُفعّل استوديو الموقع وصندوق استقبال الطلبات.'
+                    ? 'يُفعّل استوديو الموقع الإلكتروني وصندوق استقبال الطلبات.'
                     : isFr
                     ? 'Active le studio vitrine et la boîte de réception des demandes.'
                     : 'Unlocks the Website studio and customer lead inbox.'
@@ -346,7 +346,7 @@ export const OnboardingTailorStep: React.FC<OnboardingTailorStepProps> = ({
                   isAr
                     ? 'لدي موقع إلكتروني بالفعل'
                     : isFr
-                    ? 'J’ai déjà un site web'
+                    ? 'J’ai déjà un site internet'
                     : 'I already have a website'
                 }
                 onClick={() => setWebsiteMode('have_one')}

@@ -18,8 +18,6 @@ import {
   CreditCard,
   Building,
   ArrowRight,
-  Eye,
-  EyeOff,
   Instagram,
   Linkedin,
   Youtube,
@@ -91,13 +89,6 @@ const FeatureBlueprintModal = React.lazy(loadFeatureBlueprintModal);
 const loadCategoryShowcaseScreen = () =>
   import('../screens/CategoryShowcaseScreen').then((m) => ({ default: m.CategoryShowcaseScreen }));
 const CategoryShowcaseScreen = React.lazy(loadCategoryShowcaseScreen);
-const DevUpgradeModalPreview = import.meta.env.DEV
-  ? React.lazy(() =>
-      import('../modals/DevUpgradeModalPreview').then((m) => ({
-        default: m.DevUpgradeModalPreview,
-      }))
-    )
-  : null;
 import {
   preloadAllCategoryShowcasePhotos,
   preloadCategoryShowcasePhoto,
@@ -149,7 +140,6 @@ import {
   type WorkspaceTailoringAnswers,
 } from '../../utils/onboardingModulePlanner';
 import { saveAutoIdHardwareProfile } from '../../services/scanBus';
-import { validateStaffPassword } from '../../utils/passwordSecurity';
 import { OnboardingAppearanceStep } from './OnboardingAppearanceStep';
 import {
   OnbChoiceRow,
@@ -739,7 +729,6 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   const [fullName, setFullName] = useState(initialDefaults.fullName);
   const [email, setEmail] = useState(initialDefaults.email);
   const [password, setPassword] = useState(initialDefaults.password);
-  const [showStep0Password, setShowStep0Password] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [isGoogleConnected, setIsGoogleConnected] = useState(false);
   const [validReferralCode, setValidReferralCode] = useState<string | null>(null);
@@ -1710,24 +1699,6 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       );
       return false;
     }
-    const pwCheck = validateStaffPassword({
-      password,
-      required: true,
-      email,
-      language,
-    });
-    if (!pwCheck.ok) {
-      notifyModalValidationError();
-      setStep0Error(
-        pwCheck.error ||
-          (isAr
-            ? 'يرجى إدخال كلمة مرور قوية من 10 أحرف على الأقل تتضمن حروفاً وأرقاماً.'
-            : isFr
-            ? 'Veuillez saisir un mot de passe robuste (10 caractères min., lettres et chiffres).'
-            : 'Please enter a strong password (at least 10 characters with letters and numbers).')
-      );
-      return false;
-    }
     setStep0Error(null);
     return true;
   };
@@ -2493,7 +2464,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                 }
                 setEmailVerifyCode('');
                 setEmailVerifyError(null);
-                if (isSupabaseConfigured()) {
+                if (isSupabaseConfigured() && password.trim()) {
                   void authService.signUp(cleanEmail, password, fullName.trim()).catch(() => undefined);
                 }
                 scheduleAfterContinueSlingshot(() => setShowEmailVerifyStep(true));
@@ -3116,6 +3087,30 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     >
       {/* Pure solid #FFFFFF background — column & ball stage removed in favor of conversational onboarding */}
 
+      {/* Persistent bottom "Découvrez Atrium" dock across ALL onboarding steps (Auth, Email Verify & Dialogue Flow) */}
+      <div
+        dir={isAr ? 'rtl' : 'ltr'}
+        className="relative z-10 flex-1 min-w-0 min-h-0 h-full flex flex-col bg-transparent"
+      >
+        <AuthValueDock
+          language={language}
+          enabled={!isLaunchingToDashboard}
+          primaryCtaSound="action"
+          primaryCtaLabel={
+            isPhotoGridStage && onSwitchToLogin
+              ? isAr
+                ? 'تسجيل الدخول'
+                : isFr
+                ? 'Se connecter'
+                : 'Sign in'
+              : undefined
+          }
+          onPrimaryCta={
+            isPhotoGridStage && onSwitchToLogin
+              ? () => onSwitchToLogin(email.trim() || undefined)
+              : undefined
+          }
+        >
       {/* Conversational pure-white onboarding (zero columns, zero ball, zero buttons) */}
       {!isPhotoGridStage && (
         <OnboardingDialogueFlow
@@ -3289,23 +3284,6 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
             : 'transition-opacity duration-[650ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
         }`}
       >
-        <AuthValueDock
-          language={language}
-          enabled={isPhotoGridStage}
-          primaryCtaSound="action"
-          primaryCtaLabel={
-            onSwitchToLogin
-              ? isAr
-                ? 'تسجيل الدخول'
-                : isFr
-                ? 'Se connecter'
-                : 'Sign in'
-              : undefined
-          }
-          onPrimaryCta={
-            onSwitchToLogin ? () => onSwitchToLogin(email.trim() || undefined) : undefined
-          }
-        >
         <main
           ref={mainScrollRef}
           data-has-bottom-fade="false"
@@ -3907,7 +3885,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                         </OnbNoticeRow>
                       )}
 
-                      {/* Single 3-row monochrome Inset Grouped Form (fixed 156px label column, zero leading icons) */}
+                      {/* Single 2-row monochrome Inset Grouped Form (fixed 156px label column, zero leading icons) */}
                       <OnbRowGroup
                         style={{ '--cascade-idx': 3, '--cascade-step': '24ms' } as React.CSSProperties}
                         className="onb-cascade-item"
@@ -3934,6 +3912,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                           htmlFor="onb-work-email"
                           label={isAr ? 'البريد الإلكتروني' : isFr ? 'E-mail' : 'Work Email'}
                           invalid={Boolean(step0EmailConflict)}
+                          divider={false}
                         >
                           <input
                             id="onb-work-email"
@@ -3950,41 +3929,6 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                             placeholder={isAr ? 'name@company.com' : 'name@company.com'}
                             className="onb-form-input"
                           />
-                        </OnbFormRow>
-
-                        <OnbFormRow
-                          htmlFor="onb-signup-password"
-                          label={isAr ? 'كلمة المرور' : isFr ? 'Mot de passe' : 'Password'}
-                          divider={false}
-                        >
-                          <input
-                            id="onb-signup-password"
-                            type={showStep0Password ? 'text' : 'password'}
-                            autoComplete="new-password"
-                            value={password}
-                            onChange={(e) => {
-                              setPassword(e.target.value);
-                              if (step0Error) setStep0Error(null);
-                            }}
-                            placeholder={isAr ? '••••••••' : '••••••••'}
-                            className="onb-form-input"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowStep0Password((v) => !v)}
-                            aria-label={
-                              showStep0Password
-                                ? isAr ? 'إخفاء' : isFr ? 'Masquer' : 'Hide password'
-                                : isAr ? 'إظهار' : isFr ? 'Afficher' : 'Show password'
-                            }
-                            className="shrink-0 ms-2 p-1.5 text-[var(--onb-ink-muted)] hover:text-[var(--onb-ink)] transition-colors cursor-pointer"
-                          >
-                            {showStep0Password ? (
-                              <EyeOff size={16} strokeWidth={1.6} aria-hidden="true" />
-                            ) : (
-                              <Eye size={16} strokeWidth={1.6} aria-hidden="true" />
-                            )}
-                          </button>
                         </OnbFormRow>
                       </OnbRowGroup>
                     </div>
@@ -5386,9 +5330,10 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
               className="!bottom-3 z-30"
             />
           )}
-        </AuthValueDock>
       </div>
       )}
+        </AuthValueDock>
+      </div>
 
       {/* Feature Blueprint Modal (Step 2, lazy-loaded & prefetched on idle) */}
       <Suspense fallback={null}>
@@ -5646,15 +5591,6 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
           )}
         </div>
       </KineticModalShell>
-
-      {import.meta.env.DEV && DevUpgradeModalPreview && (
-        <Suspense fallback={null}>
-          <DevUpgradeModalPreview
-            language={language}
-            initialCategory={activeCategory}
-          />
-        </Suspense>
-      )}
     </div>
   );
 };

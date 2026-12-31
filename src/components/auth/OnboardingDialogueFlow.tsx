@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check } from 'lucide-react';
 import type {
   AppPalette,
   AppTheme,
@@ -179,11 +180,48 @@ const PALETTE_LIST: ReadonlyArray<{ id: AppPalette; labels: Record<SupportedLang
   { id: 'ruby', labels: { en: 'Ruby', fr: 'Rubis', ar: 'ياقوتي' } },
 ];
 
-/** Fast, tactile typewriter line using Atrium's own display font with zero box chrome. */
+const INFERENCE_NODES: ReadonlySet<DialogueNodeId> = new Set([
+  'frustration',
+  'goal',
+  'workflow',
+  'team_scale',
+  'settlement',
+  'trade',
+]);
+
+function splitRevealTokens(text: string, byWord: boolean): string[] {
+  if (!text) return [];
+  if (byWord) {
+    return text.match(/\S+\s*/g) || [text];
+  }
+  return Array.from(text);
+}
+
+function getTokenDelayMs(token: string, baseDelayMs: number, byWord: boolean): number {
+  const trimmed = token.trimEnd();
+  const last = trimmed[trimmed.length - 1] || '';
+  if (last === '.' || last === '?' || last === '؟' || last === '!' || last === '—') {
+    return baseDelayMs + (byWord ? 110 : 125);
+  }
+  if (last === ',' || last === '،' || last === ';' || last === ':') {
+    return baseDelayMs + (byWord ? 65 : 75);
+  }
+  if (byWord) return baseDelayMs;
+  if (token === ' ') return Math.max(8, Math.round(baseDelayMs * 0.7));
+  return baseDelayMs;
+}
+
+/**
+ * Reflow-free, Arabic-safe typewriter prompt.
+ * Reserves the final 1–2 line bounding box via an invisible grid twin so choices below never jump.
+ * Reveals word-by-word for RTL/Arabic to keep ligatures shaped cleanly.
+ */
 const TypedPrompt: React.FC<{
   text: string;
   active: boolean;
   instant: boolean;
+  byWord?: boolean;
+  skipSignal?: number;
   charDelayMs?: number;
   startDelayMs?: number;
   onComplete?: () => void;
@@ -193,81 +231,155 @@ const TypedPrompt: React.FC<{
   text,
   active,
   instant,
-  charDelayMs = 19,
+  byWord = false,
+  skipSignal = 0,
+  charDelayMs = 14,
   startDelayMs = 0,
   onComplete,
   className = '',
   as = 'p',
 }) => {
-  const [count, setCount] = useState<number>(instant ? text.length : 0);
+  const tokens = useMemo(() => splitRevealTokens(text, byWord), [text, byWord]);
+  const total = tokens.length;
+  const [count, setCount] = useState<number>(instant || !active ? total : 0);
+  const [isPaused, setIsPaused] = useState<boolean>(false);
   const completedRef = useRef<boolean>(false);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
+  const finishImmediately = useCallback(() => {
+    setCount(total);
+    setIsPaused(false);
+    if (!completedRef.current) {
+      completedRef.current = true;
+      onCompleteRef.current?.();
+    }
+  }, [total]);
+
+  // Snap to complete when parent broadcasts a skip signal (Space / Enter while typing)
+  const prevSkipRef = useRef(skipSignal);
+  useEffect(() => {
+    if (skipSignal !== prevSkipRef.current) {
+      prevSkipRef.current = skipSignal;
+      if (active && !instant && count < total) {
+        finishImmediately();
+      }
+    }
+  }, [skipSignal, active, instant, count, total, finishImmediately]);
+
+  // Finish cleanly if the tab goes into the background so users never return to a half-typed line
+  useEffect(() => {
+    if (!active || instant) return;
+    const onVisibility = () => {
+      if (document.hidden && !completedRef.current) {
+        finishImmediately();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [active, instant, finishImmediately]);
+
   useEffect(() => {
     completedRef.current = false;
-    if (instant) {
-      setCount(text.length);
-      if (active) onCompleteRef.current?.();
+    setIsPaused(false);
+    if (instant || total === 0) {
+      setCount(total);
+      if (active) {
+        completedRef.current = true;
+        onCompleteRef.current?.();
+      }
       return;
     }
     if (!active) {
-      setCount(text.length);
+      setCount(total);
       return;
     }
 
     setCount(0);
-    let charIdx = 0;
-    let intervalId: number | null = null;
-    const startId = window.setTimeout(() => {
-      intervalId = window.setInterval(() => {
-        charIdx += 1;
-        setCount(Math.min(text.length, charIdx));
-        if (charIdx >= text.length) {
-          if (intervalId !== null) window.clearInterval(intervalId);
-          intervalId = null;
+    let idx = 0;
+    let timerId: number | null = null;
+    let cancelled = false;
+    const effectiveBase = byWord ? Math.max(38, charDelayMs * 3) : charDelayMs;
+
+    const scheduleNext = () => {
+      if (cancelled) return;
+      const currentToken = tokens[idx] ?? '';
+      const delay = getTokenDelayMs(currentToken, effectiveBase, byWord);
+      setIsPaused(delay > effectiveBase + 25);
+      timerId = window.setTimeout(() => {
+        if (cancelled) return;
+        idx += 1;
+        setCount(Math.min(total, idx));
+        if (idx >= total) {
+          setIsPaused(false);
           if (!completedRef.current) {
             completedRef.current = true;
             onCompleteRef.current?.();
           }
+          return;
         }
-      }, charDelayMs);
-    }, startDelayMs);
+        scheduleNext();
+      }, delay);
+    };
+
+    timerId = window.setTimeout(scheduleNext, startDelayMs);
 
     return () => {
-      window.clearTimeout(startId);
-      if (intervalId !== null) window.clearInterval(intervalId);
+      cancelled = true;
+      if (timerId !== null) window.clearTimeout(timerId);
     };
-  }, [text, active, instant, charDelayMs, startDelayMs]);
+  }, [tokens, total, active, instant, byWord, charDelayMs, startDelayMs]);
 
-  const isTyping = active && !instant && count < text.length;
+  const isTyping = active && !instant && count < total;
+  const visibleText = useMemo(
+    () => (count >= total ? text : tokens.slice(0, count).join('')),
+    [count, total, text, tokens]
+  );
   const Tag = as;
 
   return (
     <Tag
-      className={className}
+      onClick={isTyping ? finishImmediately : undefined}
+      className={`grid ${isTyping ? 'cursor-pointer select-none' : ''} ${className}`}
       style={
         as === 'h1' || as === 'h2'
           ? { fontFamily: 'var(--font-display, var(--auth-font-display))' }
           : undefined
       }
     >
-      <span>{text.slice(0, count)}</span>
-      {isTyping && (
-        <span
-          aria-hidden="true"
-          className="inline-block w-[2px] h-[0.9em] ms-[3px] align-[-0.1em] bg-[#14110F] animate-pulse"
-        />
-      )}
+      {/* Full text twin reserves exact final wrapping height from frame 0 */}
+      <span aria-hidden="true" className="col-start-1 row-start-1 invisible pointer-events-none">
+        {text}
+      </span>
+      <span className="col-start-1 row-start-1">
+        <span>{visibleText}</span>
+        {!instant && active && (
+          <span
+            aria-hidden="true"
+            className={`onb-dialogue-caret ${isTyping && isPaused ? 'is-paused' : ''} ${
+              !isTyping ? 'is-done' : ''
+            }`}
+          />
+        )}
+      </span>
     </Tag>
   );
 };
 
-/** Flat unboxed typographic option — zero pill, zero border, zero button chrome. */
+/**
+ * Unboxed editorial choice row with clear grammar distinguishing:
+ * - 'single': pure typographic row with quiet 6px hover/selected dot (auto-advances)
+ * - 'multi': crisp 12px hollow monochrome square that fills #14110F with a Check (stays to toggle)
+ * - 'toggle': fixed subject label + quiet right-aligned On/Off state word
+ * - 'action': commit / continue line
+ */
 const TextChoice: React.FC<{
   label: React.ReactNode;
   trailing?: React.ReactNode;
   selected?: boolean;
+  dimmed?: boolean;
+  mode?: 'single' | 'multi' | 'action' | 'toggle';
+  stateLabel?: string;
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
   testId?: string;
   secondaryAction?: React.ReactNode;
@@ -276,67 +388,121 @@ const TextChoice: React.FC<{
   label,
   trailing,
   selected = false,
+  dimmed = false,
+  mode = 'single',
+  stateLabel,
   onClick,
   testId,
   secondaryAction,
   subtle = false,
-}) => (
-  <div className="group/choice flex items-baseline justify-between gap-4 py-[3px] min-h-[34px]">
+}) => {
+  const isMulti = mode === 'multi';
+  const isToggle = mode === 'toggle';
+
+  return (
+    <div
+      data-onb-choice-row="true"
+      className={`flex items-baseline justify-between gap-4 py-[3px] min-h-[34px] transition-opacity duration-200 ${
+        dimmed ? 'opacity-25 pointer-events-none' : 'opacity-100'
+      }`}
+    >
+      <button
+        type="button"
+        data-testid={testId}
+        data-onb-choice="true"
+        data-choice-mode={mode}
+        aria-pressed={selected}
+        onClick={onClick}
+        className={`group/choice inline-flex items-baseline gap-2.5 text-start bg-transparent border-0 p-0 shadow-none cursor-pointer transition-colors duration-150 focus-visible:outline-none ${
+          subtle
+            ? 'text-[14.5px] leading-[22px] text-[#8E8983] hover:text-[#14110F] focus-visible:text-[#14110F] data-[kb-active=true]:text-[#14110F]'
+            : selected
+            ? 'text-[17px] leading-[26px] font-medium text-[#14110F]'
+            : 'text-[17px] leading-[26px] font-normal text-[#6E6A65] hover:text-[#14110F] focus-visible:text-[#14110F] data-[kb-active=true]:text-[#14110F]'
+        }`}
+      >
+        {isMulti ? (
+          <span
+            aria-hidden="true"
+            className={`inline-flex items-center justify-center w-[13px] h-[13px] shrink-0 translate-y-[1.5px] border transition-colors duration-150 ${
+              selected
+                ? 'bg-[#14110F] border-[#14110F] text-[#FFFFFF]'
+                : 'bg-transparent border-[#14110F]/30 text-transparent group-hover/choice:border-[#14110F]/65 group-focus-visible/choice:border-[#14110F]/65 group-data-[kb-active=true]/choice:border-[#14110F]/65'
+            }`}
+          >
+            <Check size={9} strokeWidth={3} />
+          </span>
+        ) : isToggle ? (
+          <span
+            aria-hidden="true"
+            className={`inline-block w-[6px] h-[6px] shrink-0 translate-y-[-2px] transition-colors duration-150 ${
+              selected
+                ? 'bg-[#14110F]'
+                : 'bg-[#14110F]/20 group-hover/choice:bg-[#14110F]/45 group-focus-visible/choice:bg-[#14110F]/45 group-data-[kb-active=true]/choice:bg-[#14110F]/45'
+            }`}
+          />
+        ) : (
+          <span
+            aria-hidden="true"
+            className={`inline-block w-[6px] h-[6px] shrink-0 translate-y-[-2px] transition-all duration-150 ${
+              selected
+                ? 'bg-[#14110F] opacity-100 scale-100'
+                : 'bg-[#14110F] opacity-0 scale-50 group-hover/choice:opacity-45 group-hover/choice:scale-100 group-focus-visible/choice:opacity-45 group-focus-visible/choice:scale-100 group-data-[kb-active=true]/choice:opacity-45 group-data-[kb-active=true]/choice:scale-100'
+            }`}
+          />
+        )}
+        <span className="text-balance">{label}</span>
+      </button>
+      <div className="flex items-baseline gap-4 shrink-0">
+        {isToggle && stateLabel && (
+          <span
+            className={`text-[13px] leading-[20px] transition-colors ${
+              selected ? 'font-medium text-[#14110F]' : 'font-normal text-[#9A948E]'
+            }`}
+          >
+            {stateLabel}
+          </span>
+        )}
+        {trailing && (
+          <span className="text-[13.5px] leading-[20px] tabular-nums text-[#8E8983]">
+            {trailing}
+          </span>
+        )}
+        {secondaryAction}
+      </div>
+    </div>
+  );
+};
+
+/** Locked previous answer row — quiet dot + espresso text + optional contextual micro-ack. */
+const LockedAnswer: React.FC<{
+  text: string;
+  ack?: string;
+  onEdit: () => void;
+  editHint: string;
+}> = ({ text, ack, onEdit, editHint }) => (
+  <div className="flex flex-col gap-1.5 items-start">
     <button
       type="button"
-      data-testid={testId}
-      aria-pressed={selected}
-      onClick={onClick}
-      className={`inline-flex items-baseline gap-2.5 text-start bg-transparent border-0 p-0 shadow-none cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:underline underline-offset-4 ${
-        subtle
-          ? 'text-[14.5px] leading-[22px] text-[#8E8983] hover:text-[#14110F]'
-          : selected
-          ? 'text-[17px] leading-[26px] font-medium text-[#14110F]'
-          : 'text-[17px] leading-[26px] font-normal text-[#6E6A65] hover:text-[#14110F]'
-      }`}
+      onClick={onEdit}
+      title={editHint}
+      className="group/edit inline-flex items-baseline gap-2.5 text-start bg-transparent border-0 p-0 shadow-none cursor-pointer text-[16px] leading-[24px] font-medium text-[#14110F] hover:opacity-70 transition-opacity focus-visible:outline-none focus-visible:underline underline-offset-4"
     >
       <span
         aria-hidden="true"
-        className={`inline-block w-[6px] h-[6px] shrink-0 translate-y-[-2px] transition-all duration-150 ${
-          selected
-            ? 'bg-[#14110F] opacity-100 scale-100'
-            : 'bg-[#14110F] opacity-0 scale-50 group-hover/choice:opacity-45 group-hover/choice:scale-100'
-        }`}
+        className="inline-block w-[6px] h-[6px] bg-[#14110F] shrink-0 translate-y-[-2px]"
       />
-      <span className="text-balance">{label}</span>
+      <span>{text}</span>
+      <span className="text-[12px] font-normal text-[#8E8983] opacity-0 group-hover/edit:opacity-100 transition-opacity">
+        {editHint}
+      </span>
     </button>
-    <div className="flex items-baseline gap-4 shrink-0">
-      {trailing && (
-        <span className="text-[13.5px] leading-[20px] tabular-nums text-[#8E8983]">
-          {trailing}
-        </span>
-      )}
-      {secondaryAction}
-    </div>
+    {ack && (
+      <p className="onb-dialogue-ack text-[13.5px] leading-[20px] text-[#8E8983] ps-[16px]">
+        {ack}
+      </p>
+    )}
   </div>
-);
-
-/** Locked previous answer row — quiet dot + espresso text; click to revisit/edit. */
-const LockedAnswer: React.FC<{
-  text: string;
-  onEdit: () => void;
-  editHint: string;
-}> = ({ text, onEdit, editHint }) => (
-  <button
-    type="button"
-    onClick={onEdit}
-    title={editHint}
-    className="group/edit inline-flex items-baseline gap-2.5 text-start bg-transparent border-0 p-0 shadow-none cursor-pointer text-[16px] leading-[24px] font-medium text-[#14110F] hover:opacity-70 transition-opacity focus-visible:outline-none focus-visible:underline underline-offset-4"
-  >
-    <span
-      aria-hidden="true"
-      className="inline-block w-[6px] h-[6px] bg-[#14110F] shrink-0 translate-y-[-2px]"
-    />
-    <span>{text}</span>
-    <span className="text-[12px] font-normal text-[#8E8983] opacity-0 group-hover/edit:opacity-100 transition-opacity">
-      {editHint}
-    </span>
-  </button>
 );
 
 export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
@@ -438,17 +604,23 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const bottomAnchorRef = useRef<HTMLDivElement | null>(null);
+  const nodeRefs = useRef<Partial<Record<DialogueNodeId, HTMLElement | null>>>({});
+  const isProgrammaticScrollRef = useRef<boolean>(false);
+  const programmaticTimerRef = useRef<number | null>(null);
+  const advanceTimerRef = useRef<number | null>(null);
 
   // Opening greeting sequence: Line 1 -> Line 2 -> Active dialogue step 0
   const [introStage, setIntroStage] = useState<0 | 1 | 2>(isReducedMotion ? 2 : 0);
   const [activeIndex, setActiveIndex] = useState<number>(0);
   const [unlockedMaxIndex, setUnlockedMaxIndex] = useState<number>(0);
-  // Whether the active question prompt has finished typing so choices fade in calmly right beneath it
-  const [promptReadyFor, setPromptReadyFor] = useState<Record<string, boolean>>(() =>
-    isReducedMotion ? {} : {}
-  );
+  const [promptReadyFor, setPromptReadyFor] = useState<Record<string, boolean>>({});
+  const [skipTypingTick, setSkipTypingTick] = useState<number>(0);
+  const [userScrolledAway, setUserScrolledAway] = useState<boolean>(false);
+  const [committing, setCommitting] = useState<{ nodeId: DialogueNodeId; choiceKey: string } | null>(null);
+  const [editingFromUnlocked, setEditingFromUnlocked] = useState<DialogueNodeId | null>(null);
   // Track skipped steps cleanly so locked transcript lines read accurately
   const [skippedTrade, setSkippedTrade] = useState<boolean>(false);
+  const [tailorStepIdx, setTailorStepIdx] = useState<number>(0);
   const [showAllCategories, setShowAllCategories] = useState<boolean>(false);
   const [showLicenseInput, setShowLicenseInput] = useState<boolean>(false);
   const [showPlanMatrix, setShowPlanMatrix] = useState<boolean>(false);
@@ -465,6 +637,47 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
   const [pwError, setPwError] = useState<string | null>(null);
   const [pwBusy, setPwBusy] = useState(false);
 
+  const activeNodeId = sequence[activeIndex];
+
+  useEffect(() => {
+    return () => {
+      if (programmaticTimerRef.current !== null) window.clearTimeout(programmaticTimerRef.current);
+      if (advanceTimerRef.current !== null) window.clearTimeout(advanceTimerRef.current);
+    };
+  }, []);
+
+  const scrollActiveNodeIntoReadingZone = useCallback(
+    (nodeId: DialogueNodeId | undefined, force = false) => {
+      const container = scrollRef.current;
+      if (!container || !nodeId) return;
+      if (!force && userScrolledAway) return;
+      const targetEl = nodeRefs.current[nodeId];
+      if (!targetEl) return;
+
+      const containerRect = container.getBoundingClientRect();
+      const targetRect = targetEl.getBoundingClientRect();
+      const relativeTop = targetRect.top - containerRect.top + container.scrollTop;
+      const desiredOffset = Math.round(container.clientHeight * 0.28);
+      const nextTop = Math.max(0, relativeTop - desiredOffset);
+
+      if (Math.abs(container.scrollTop - nextTop) < 12) return;
+
+      isProgrammaticScrollRef.current = true;
+      if (programmaticTimerRef.current !== null) window.clearTimeout(programmaticTimerRef.current);
+      container.scrollTo({
+        top: nextTop,
+        behavior: isReducedMotion ? 'auto' : 'smooth',
+      });
+      programmaticTimerRef.current = window.setTimeout(
+        () => {
+          isProgrammaticScrollRef.current = false;
+        },
+        isReducedMotion ? 40 : 480
+      );
+    },
+    [isReducedMotion, userScrolledAway]
+  );
+
   // Subtle tick when external modal confirms category
   const prevCatTickRef = useRef(externalConfirmCategoryTick);
   useEffect(() => {
@@ -473,6 +686,7 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
       const catIdx = sequence.indexOf('category');
       if (catIdx >= 0) {
         setShowAllCategories(false);
+        setUserScrolledAway(false);
         const nextIdx = Math.min(sequence.length - 1, catIdx + 1);
         setActiveIndex(nextIdx);
         setUnlockedMaxIndex((prev) => Math.max(prev, nextIdx));
@@ -480,52 +694,355 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
     }
   }, [externalConfirmCategoryTick, sequence]);
 
-  // Smoothly scroll so the active message stays comfortably visible
+  // Anchor active turn in the comfortable upper-third reading zone instead of fighting the user with block:'end'
   useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
+    if (introStage < 2) return;
     const raf = window.requestAnimationFrame(() => {
-      bottomAnchorRef.current?.scrollIntoView({
-        behavior: isReducedMotion ? 'auto' : 'smooth',
-        block: 'end',
-      });
+      scrollActiveNodeIntoReadingZone(activeNodeId, false);
     });
     return () => window.cancelAnimationFrame(raf);
-  }, [introStage, activeIndex, promptReadyFor, showAllCategories, showLicenseInput, showPlanMatrix, isReducedMotion]);
+  }, [introStage, activeIndex, activeNodeId, scrollActiveNodeIntoReadingZone]);
 
-  const activeNodeId = sequence[activeIndex];
+  // Keep section heading anchored cleanly when expanding tall inline panels
+  useEffect(() => {
+    if (introStage < 2) return;
+    if (!showAllCategories && !showLicenseInput && !showPlanMatrix) return;
+    const raf = window.requestAnimationFrame(() => {
+      scrollActiveNodeIntoReadingZone(activeNodeId, true);
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [showAllCategories, showLicenseInput, showPlanMatrix, introStage, activeNodeId, scrollActiveNodeIntoReadingZone]);
 
-  const markPromptReady = (key: string) => {
+  // Track manual scroll-away so delayed typing completion never yanks the user back down
+  const handleContainerScroll = useCallback(() => {
+    if (isProgrammaticScrollRef.current) return;
+    const container = scrollRef.current;
+    const targetEl = activeNodeId ? nodeRefs.current[activeNodeId] : null;
+    if (!container || !targetEl) return;
+    const containerRect = container.getBoundingClientRect();
+    const targetRect = targetEl.getBoundingClientRect();
+    const isFarAbove = targetRect.bottom < containerRect.top + 40;
+    const isFarBelow = targetRect.top > containerRect.bottom - 80;
+    setUserScrolledAway(isFarAbove || isFarBelow);
+  }, [activeNodeId]);
+
+  const markPromptReady = useCallback((key: string) => {
     setPromptReadyFor((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
-  };
+  }, []);
 
-  const advanceAfter = (nodeId: DialogueNodeId, delayMs = 150) => {
-    const idx = sequence.indexOf(nodeId);
-    if (idx < 0 || idx >= sequence.length - 1) return;
-    const nextIdx = idx + 1;
-    const nextId = sequence[nextIdx];
-    const run = () => {
-      setPromptReadyFor((prev) => {
-        const copy = { ...prev };
-        delete copy[nextId];
-        return copy;
-      });
-      setActiveIndex(nextIdx);
-      setUnlockedMaxIndex((prev) => Math.max(prev, nextIdx));
+  const advanceAfter = useCallback(
+    (nodeId: DialogueNodeId, delayMs = 240, choiceKey?: string) => {
+      const idx = sequence.indexOf(nodeId);
+      if (idx < 0 || idx >= sequence.length - 1) return;
+      const nextIdx = idx + 1;
+      const nextId = sequence[nextIdx];
+      setUserScrolledAway(false);
+      setEditingFromUnlocked(null);
+
+      const run = () => {
+        setCommitting(null);
+        setPromptReadyFor((prev) => {
+          const copy = { ...prev };
+          delete copy[nextId];
+          return copy;
+        });
+        setActiveIndex(nextIdx);
+        setUnlockedMaxIndex((prev) => Math.max(prev, nextIdx));
+      };
+
+      if (advanceTimerRef.current !== null) window.clearTimeout(advanceTimerRef.current);
+
+      if (isReducedMotion || delayMs <= 0) {
+        run();
+      } else {
+        if (choiceKey) {
+          setCommitting({ nodeId, choiceKey });
+        }
+        advanceTimerRef.current = window.setTimeout(run, delayMs);
+      }
+    },
+    [isReducedMotion, sequence]
+  );
+
+  const jumpToEdit = useCallback(
+    (nodeId: DialogueNodeId) => {
+      const idx = sequence.indexOf(nodeId);
+      if (idx < 0) return;
+      if (advanceTimerRef.current !== null) window.clearTimeout(advanceTimerRef.current);
+      setCommitting(null);
+      setUserScrolledAway(false);
+      setEditingFromUnlocked(INFERENCE_NODES.has(nodeId) && unlockedMaxIndex > sequence.indexOf('category') - 1 ? nodeId : null);
+      if (nodeId === 'tailor') {
+        setTailorStepIdx(0);
+      }
+      setPromptReadyFor((prev) => ({ ...prev, [nodeId]: true }));
+      setActiveIndex(idx);
+    },
+    [sequence, unlockedMaxIndex]
+  );
+
+  // Keyboard dialogue navigation: Space/Enter skips typing or activates highlighted option, ArrowDown/ArrowUp moves across visible text fields & choices (including trade search results), Home/End jumps choices, 1–9 picks choices, Esc steps back
+  useEffect(() => {
+    const clearKbActive = (root?: ParentNode | null) => {
+      const scope = root ?? document;
+      scope
+        .querySelectorAll<HTMLElement>('button[data-onb-choice="true"][data-kb-active="true"]')
+        .forEach((el) => el.removeAttribute('data-kb-active'));
     };
-    if (isReducedMotion || delayMs <= 0) {
-      run();
-    } else {
-      window.setTimeout(run, delayMs);
-    }
-  };
 
-  const jumpToEdit = (nodeId: DialogueNodeId) => {
-    const idx = sequence.indexOf(nodeId);
-    if (idx < 0) return;
-    setPromptReadyFor((prev) => ({ ...prev, [nodeId]: true }));
-    setActiveIndex(idx);
-  };
+    const isElementVisible = (el: HTMLElement): boolean => {
+      if (el.closest('.onb-dialogue-expand:not(.is-open)')) return false;
+      if (el.closest('[aria-hidden="true"]')) return false;
+      if (el.closest('.pointer-events-none')) return false;
+      const style = window.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') return false;
+      return el.getClientRects().length > 0;
+    };
+
+    const getVisibleChoices = (section: HTMLElement): HTMLButtonElement[] =>
+      Array.from(
+        section.querySelectorAll<HTMLButtonElement>('button[data-onb-choice="true"]:not(:disabled)')
+      ).filter(isElementVisible);
+
+    const getVisibleControls = (section: HTMLElement): HTMLElement[] =>
+      Array.from(
+        section.querySelectorAll<HTMLElement>(
+          'input:not([type="hidden"]):not(:disabled), select:not(:disabled), button[data-onb-choice="true"]:not(:disabled)'
+        )
+      ).filter(isElementVisible);
+
+    const isTextInputEl = (el: HTMLElement | null): boolean => {
+      if (!el) return false;
+      const tag = el.tagName.toLowerCase();
+      if (tag === 'textarea') return true;
+      if (el.isContentEditable) return true;
+      if (tag !== 'input') return false;
+      const type = (el as HTMLInputElement).type.toLowerCase();
+      return type !== 'checkbox' && type !== 'radio' && type !== 'button' && type !== 'submit';
+    };
+
+    const activateControl = (section: HTMLElement, el: HTMLElement) => {
+      clearKbActive(section);
+      if (el.matches('button[data-onb-choice="true"]')) {
+        el.setAttribute('data-kb-active', 'true');
+      }
+      el.focus({ preventScroll: true });
+      el.scrollIntoView({ block: 'nearest', behavior: isReducedMotion ? 'auto' : 'smooth' });
+    };
+
+    const onPointerOver = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      const target = (e.target as HTMLElement | null)?.closest?.(
+        'button[data-onb-choice="true"]'
+      ) as HTMLButtonElement | null;
+      if (target) {
+        // Clear keyboard highlight so mouse hover and keyboard never highlight two rows at once
+        clearKbActive(scrollRef.current);
+      }
+    };
+
+    const onFocusIn = (e: FocusEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.matches?.('button[data-onb-choice="true"]')) {
+        clearKbActive(scrollRef.current);
+        target.setAttribute('data-kb-active', 'true');
+      } else if (isTextInputEl(target)) {
+        clearKbActive(scrollRef.current);
+      }
+    };
+
+    const onFocusOut = (e: FocusEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.matches?.('button[data-onb-choice="true"]')) {
+        target.removeAttribute('data-kb-active');
+      }
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        document.querySelector(
+          '[role="tabpanel"][data-open="true"], [role="dialog"][aria-modal="true"]'
+        )
+      ) {
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      const isSelectEl = tag === 'select';
+      const isTextAreaEl = tag === 'textarea' || Boolean(target?.isContentEditable);
+      const isTextInput = isTextInputEl(target) && !isTextAreaEl;
+      const isEditingField = isTextInput || isTextAreaEl || isSelectEl;
+
+      const isTypingActive =
+        introStage < 2 || (activeNodeId && !isReducedMotion && !promptReadyFor[activeNodeId]);
+
+      if (isTypingActive && !isEditingField && (e.key === ' ' || e.key === 'Enter')) {
+        e.preventDefault();
+        setSkipTypingTick((t) => t + 1);
+        return;
+      }
+
+      if (introStage < 2 || !activeNodeId) return;
+
+      const activeSection = nodeRefs.current[activeNodeId];
+
+      // Allow ArrowDown / ArrowUp to move seamlessly across text inputs AND choices (including trade search box -> results -> back up to search box)
+      if (
+        (e.key === 'ArrowDown' || e.key === 'ArrowUp') &&
+        !isSelectEl &&
+        !isTextAreaEl &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey
+      ) {
+        if (!activeSection || committing) return;
+        const controls = getVisibleControls(activeSection);
+        if (controls.length === 0) return;
+        e.preventDefault();
+        const focusedEl = document.activeElement as HTMLElement | null;
+        const activeAttrEl = activeSection.querySelector<HTMLElement>(
+          'button[data-onb-choice="true"][data-kb-active="true"]'
+        );
+        const curIdx =
+          focusedEl && controls.includes(focusedEl)
+            ? controls.indexOf(focusedEl)
+            : activeAttrEl && controls.includes(activeAttrEl)
+            ? controls.indexOf(activeAttrEl)
+            : -1;
+        const delta = e.key === 'ArrowDown' ? 1 : -1;
+        const nextIdx =
+          curIdx < 0
+            ? delta === 1
+              ? 0
+              : controls.length - 1
+            : (curIdx + delta + controls.length) % controls.length;
+        activateControl(activeSection, controls[nextIdx]);
+        return;
+      }
+
+      if (isEditingField) return;
+
+      if (e.key === 'Escape') {
+        if (showAllCategories) {
+          e.preventDefault();
+          setShowAllCategories(false);
+          return;
+        }
+        if (showPlanMatrix) {
+          e.preventDefault();
+          setShowPlanMatrix(false);
+          return;
+        }
+        if (activeIndex > 0) {
+          e.preventDefault();
+          jumpToEdit(sequence[activeIndex - 1]);
+        }
+        return;
+      }
+
+      if (committing || !activeSection) return;
+
+      if (e.key === 'Home' || e.key === 'End') {
+        const controls = getVisibleControls(activeSection);
+        if (controls.length === 0) return;
+        e.preventDefault();
+        activateControl(activeSection, e.key === 'Home' ? controls[0] : controls[controls.length - 1]);
+        return;
+      }
+
+      if ((e.key === 'Enter' || e.key === ' ') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const activeEl = document.activeElement as HTMLElement | null;
+        // If a button or link already has native DOM focus, let the browser handle its click once
+        if (activeEl && (activeEl.tagName === 'BUTTON' || activeEl.tagName === 'A')) {
+          return;
+        }
+        const items = getVisibleChoices(activeSection);
+        if (items.length === 0) return;
+        const highlighted = activeSection.querySelector<HTMLButtonElement>(
+          'button[data-onb-choice="true"][data-kb-active="true"]'
+        );
+        if (highlighted && items.includes(highlighted)) {
+          e.preventDefault();
+          highlighted.click();
+          return;
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          activateControl(activeSection, items[0]);
+          return;
+        }
+      }
+
+      if (/^[1-9]$/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const idx = Number(e.key) - 1;
+        const selectable = getVisibleChoices(activeSection).filter((btn) => {
+          const mode = btn.getAttribute('data-choice-mode');
+          return mode === 'single' || mode === 'multi' || mode === 'toggle';
+        });
+        if (selectable[idx]) {
+          e.preventDefault();
+          activateControl(activeSection, selectable[idx]);
+          selectable[idx].click();
+        }
+      }
+    };
+
+    const scrollEl = scrollRef.current;
+    clearKbActive(scrollEl);
+    window.addEventListener('keydown', onKeyDown);
+    scrollEl?.addEventListener('pointerover', onPointerOver);
+    scrollEl?.addEventListener('focusin', onFocusIn);
+    scrollEl?.addEventListener('focusout', onFocusOut);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      scrollEl?.removeEventListener('pointerover', onPointerOver);
+      scrollEl?.removeEventListener('focusin', onFocusIn);
+      scrollEl?.removeEventListener('focusout', onFocusOut);
+    };
+  }, [
+    introStage,
+    activeNodeId,
+    activeIndex,
+    isReducedMotion,
+    promptReadyFor,
+    showAllCategories,
+    showPlanMatrix,
+    committing,
+    sequence,
+    jumpToEdit,
+  ]);
+
+  // Reliably focus the active step's primary text field after .onb-dialogue-expand becomes visible
+  useEffect(() => {
+    if (introStage < 2 || !activeNodeId) return;
+    const isReady = isReducedMotion || Boolean(promptReadyFor[activeNodeId]);
+    if (!isReady) return;
+    const timer = window.setTimeout(() => {
+      const section = nodeRefs.current[activeNodeId];
+      if (!section) return;
+      const input = section.querySelector<HTMLInputElement>(
+        'input[data-onb-primary-input="true"]:not(:disabled)'
+      );
+      if (!input) return;
+      const activeEl = document.activeElement;
+      if (activeEl && section.contains(activeEl)) return;
+      input.focus({ preventScroll: true });
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [introStage, activeNodeId, promptReadyFor, isReducedMotion]);
+
+  // Focus license key field immediately when toggled open on the plan turn
+  useEffect(() => {
+    if (!showLicenseInput || activeNodeId !== 'plan') return;
+    const timer = window.setTimeout(() => {
+      const section = nodeRefs.current.plan;
+      const input = section?.querySelector<HTMLInputElement>(
+        'input[data-onb-license-input="true"]:not(:disabled)'
+      );
+      input?.focus({ preventScroll: true });
+    }, 40);
+    return () => window.clearTimeout(timer);
+  }, [showLicenseInput, activeNodeId]);
 
   const editHint = isAr ? 'تعديل' : isFr ? 'modifier' : 'edit';
 
@@ -846,12 +1363,28 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
       }
       case 'category':
         return categoryTitleFor(manualCategoryOverride || activeCategory);
-      case 'tailor':
+      case 'tailor': {
+        const enabledLabels = (CATEGORY_TAILORING_QUESTIONS[activeCategory] || [])
+          .filter((q) =>
+            tailorAnswers.categoryAnswers[q.id] !== undefined
+              ? tailorAnswers.categoryAnswers[q.id]
+              : q.defaultValue
+          )
+          .map((q) => q.label[language] || q.label.en);
+        if (enabledLabels.length === 0) {
+          return isAr
+            ? `${tailorPlan.activeScreens.length + 1} شاشات مفعّلة`
+            : isFr
+            ? `${tailorPlan.activeScreens.length + 1} écrans activés`
+            : `${tailorPlan.activeScreens.length + 1} screens ready`;
+        }
+        if (enabledLabels.length <= 2) {
+          return enabledLabels.join(isAr ? '، ' : ', ');
+        }
         return isAr
-          ? `${tailorPlan.activeScreens.length + 1} شاشات مفعّلة`
-          : isFr
-          ? `${tailorPlan.activeScreens.length + 1} écrans activés`
-          : `${tailorPlan.activeScreens.length + 1} screens ready`;
+          ? `${enabledLabels[0]}، ${enabledLabels[1]} + ${enabledLabels.length - 2}`
+          : `${enabledLabels[0]}, ${enabledLabels[1]} + ${enabledLabels.length - 2} more`;
+      }
       case 'business': {
         const wl = wilayaOptions.find((w) => w.value === wilayaCode)?.label || wilayaCode;
         return [workspaceName.trim(), phone.trim(), wl].filter(Boolean).join(' · ');
@@ -869,6 +1402,68 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
         );
       case 'appearance':
         return '';
+    }
+  };
+
+  /** Quiet 1-line contextual micro-acknowledgment (no bubble chrome, zero avatars). */
+  const lockedAckText = (id: DialogueNodeId): string | undefined => {
+    switch (id) {
+      case 'frustration':
+        if (primaryFrustration === 'postal_payments') {
+          return isAr
+            ? 'حسناً — سنُبرز متابعة حوالات CCP أولاً.'
+            : isFr
+            ? 'Noté — nous mettrons le suivi CCP en avant.'
+            : 'Noted — we’ll put CCP tracking up front.';
+        }
+        if (primaryFrustration === 'inventory') {
+          return isAr
+            ? 'مفهوم — سنفعّل تنبيهات المخزون منذ اليوم الأول.'
+            : isFr
+            ? 'Compris — alertes de stock actives dès le départ.'
+            : 'Got it — low-stock alerts ready from day one.';
+        }
+        if (primaryFrustration === 'scheduling') {
+          return isAr
+            ? 'تم — سنركّز على تنظيم المواعيد والتذكير.'
+            : isFr
+            ? 'C’est noté — agenda et rappels au premier plan.'
+            : 'Got it — scheduling and reminders stay front and center.';
+        }
+        return undefined;
+      case 'team_scale':
+        if (teamScale === 'solo') {
+          return isAr
+            ? 'سنبقي الواجهة خفيفة ومباشرة.'
+            : isFr
+            ? 'Nous garderons l’interface épurée.'
+            : 'We’ll keep your workspace lean and focused.';
+        }
+        if (teamScale === 'large') {
+          return isAr
+            ? 'سيتم تفعيل تقارير الفروع وصلاحيات الفريق.'
+            : isFr
+            ? 'Consolidation multi-succursales et rôles activés.'
+            : 'Multi-branch reporting and roles unlocked.';
+        }
+        return undefined;
+      case 'trade':
+        if (skippedTrade || !selectedTrade) {
+          return isAr
+            ? 'لا بأس — يمكنك تحديده لاحقاً من الإعدادات.'
+            : isFr
+            ? 'Aucun souci — modifiable à tout moment.'
+            : 'No problem — we’ll narrow it down next.';
+        }
+        return undefined;
+      case 'category':
+        return isAr
+          ? 'يمكنك إضافة أو إخفاء أي شاشة لاحقاً.'
+          : isFr
+          ? 'Vous pourrez ajuster chaque module ensuite.'
+          : 'You can always tweak modules later.';
+      default:
+        return undefined;
     }
   };
 
@@ -936,6 +1531,51 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
     [activeCategory]
   );
 
+  type TailorSubStepId = 'locations' | 'website' | 'tasks' | 'workflow';
+  const tailorSubSteps = useMemo<TailorSubStepId[]>(() => {
+    const steps: TailorSubStepId[] = [];
+    if (showLocationsQ) steps.push('locations');
+    if (showWebsiteQ) steps.push('website');
+    if (showTasksQ) steps.push('tasks');
+    if (categoryQuestions.length > 0) steps.push('workflow');
+    return steps;
+  }, [showLocationsQ, showWebsiteQ, showTasksQ, categoryQuestions.length]);
+
+  useEffect(() => {
+    setTailorStepIdx(0);
+  }, [activeCategory]);
+
+  useEffect(() => {
+    if (introStage < 2 || activeNodeId !== 'tailor') return;
+    const raf = window.requestAnimationFrame(() => {
+      scrollActiveNodeIntoReadingZone('tailor', false);
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [tailorStepIdx, introStage, activeNodeId, scrollActiveNodeIntoReadingZone]);
+
+  const advanceTailorSubStep = useCallback(
+    (subId: TailorSubStepId, choiceKey: string, delayMs = 220) => {
+      const idx = tailorSubSteps.indexOf(subId);
+      const isLast = idx < 0 || idx >= tailorSubSteps.length - 1;
+      if (isLast) {
+        advanceAfter('tailor', delayMs, choiceKey);
+        return;
+      }
+      if (advanceTimerRef.current !== null) window.clearTimeout(advanceTimerRef.current);
+      const run = () => {
+        setCommitting(null);
+        setTailorStepIdx(idx + 1);
+      };
+      if (isReducedMotion || delayMs <= 0) {
+        run();
+      } else {
+        setCommitting({ nodeId: 'tailor', choiceKey });
+        advanceTimerRef.current = window.setTimeout(run, delayMs);
+      }
+    },
+    [tailorSubSteps, advanceAfter, isReducedMotion]
+  );
+
   const comparisonMatrix = useMemo(
     () => buildPaywallComparisonMatrix(language),
     [language]
@@ -945,7 +1585,7 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
     <div
       dir={isAr ? 'rtl' : 'ltr'}
       data-testid="onb-dialogue-flow"
-      className="fixed inset-0 z-20 bg-[#FFFFFF] text-[#14110F] flex flex-col"
+      className="relative flex-1 min-h-0 h-full w-full bg-[#FFFFFF] text-[#14110F] flex flex-col"
     >
       {/* Ultra-minimal floating top bar: Atrium mark left, quiet text language & step counter right */}
       <header className="shrink-0 w-full px-6 sm:px-10 pt-5 pb-3 flex items-center justify-between gap-4 bg-[#FFFFFF]/95 backdrop-blur-sm">
@@ -1009,12 +1649,13 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
         </div>
       </header>
 
-      {/* Single centered white conversation canvas — pure typography, zero buttons */}
+      {/* Single centered white conversation canvas — pure typography, soft edge fade */}
       <div
         ref={scrollRef}
-        className="flex-1 min-h-0 overflow-y-auto px-6 sm:px-10"
+        onScroll={handleContainerScroll}
+        className="onb-dialogue-scroll relative flex-1 min-h-0 overflow-y-auto px-6 sm:px-10"
       >
-        <div className="mx-auto w-full max-w-[660px] pt-[clamp(48px,12dvh,120px)] pb-[38dvh] flex flex-col gap-10">
+        <div className="mx-auto w-full max-w-[660px] pt-[clamp(48px,12dvh,120px)] pb-[44dvh] flex flex-col gap-12">
           {/* Opening Typed Greeting */}
           <div className="flex flex-col gap-2">
             <TypedPrompt
@@ -1022,8 +1663,10 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
               text={greetingLine1}
               active={introStage === 0}
               instant={isReducedMotion}
-              charDelayMs={24}
-              startDelayMs={140}
+              byWord={isAr}
+              skipSignal={skipTypingTick}
+              charDelayMs={18}
+              startDelayMs={120}
               onComplete={() => setIntroStage(1)}
               className="text-[clamp(26px,3.2vw,38px)] leading-[1.16] tracking-[-0.025em] rtl:tracking-normal font-bold text-[#14110F]"
             />
@@ -1033,10 +1676,12 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
                 text={greetingLine2}
                 active={introStage === 1}
                 instant={isReducedMotion}
-                charDelayMs={20}
-                startDelayMs={180}
+                byWord={isAr}
+                skipSignal={skipTypingTick}
+                charDelayMs={15}
+                startDelayMs={140}
                 onComplete={() => {
-                  window.setTimeout(() => setIntroStage(2), isReducedMotion ? 0 : 240);
+                  window.setTimeout(() => setIntroStage(2), isReducedMotion ? 0 : 180);
                 }}
                 className="text-[clamp(20px,2.2vw,26px)] leading-[1.3] tracking-[-0.02em] rtl:tracking-normal font-normal text-[#6E6A65]"
               />
@@ -1048,13 +1693,18 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
             const isActive = nodeId === activeNodeId;
             const isPromptDone = isReducedMotion || Boolean(promptReadyFor[nodeId]);
             const showBody = isActive && isPromptDone;
+            const isNodeCommitting = committing?.nodeId === nodeId;
+            const showEditImpactNote = isActive && editingFromUnlocked === nodeId;
 
             return (
               <section
                 key={nodeId}
+                ref={(el) => {
+                  nodeRefs.current[nodeId] = el;
+                }}
                 data-dialogue-node={nodeId}
-                className={`flex flex-col gap-4 transition-opacity duration-200 ${
-                  isActive ? 'opacity-100' : 'opacity-65 hover:opacity-100'
+                className={`flex flex-col gap-3 transition-opacity duration-200 ${
+                  isActive ? 'opacity-100' : 'opacity-60 hover:opacity-100'
                 }`}
               >
                 <TypedPrompt
@@ -1062,30 +1712,44 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
                   text={promptCopy(nodeId)}
                   active={isActive && !promptReadyFor[nodeId]}
                   instant={isReducedMotion || !isActive || Boolean(promptReadyFor[nodeId])}
-                  charDelayMs={17}
-                  startDelayMs={60}
+                  byWord={isAr}
+                  skipSignal={skipTypingTick}
+                  charDelayMs={13}
+                  startDelayMs={40}
                   onComplete={() => markPromptReady(nodeId)}
                   className={`text-[clamp(19px,2vw,23px)] leading-[1.32] tracking-[-0.018em] rtl:tracking-normal font-bold ${
                     isActive ? 'text-[#14110F]' : 'text-[#5A5651]'
                   }`}
                 />
 
+                {showEditImpactNote && (
+                  <p className="text-[13px] leading-[19px] text-[#8E8983]">
+                    {isAr
+                      ? 'تغيير هذه الإجابة قد يحدّث القطاع المقترح تلقائياً.'
+                      : isFr
+                      ? 'Modifier cette réponse peut ajuster le secteur suggéré.'
+                      : 'Updating this may refresh your suggested sector.'}
+                  </p>
+                )}
+
                 {/* Locked past answer */}
                 {!isActive && (
                   <LockedAnswer
                     text={lockedAnswerText(nodeId)}
+                    ack={lockedAckText(nodeId)}
                     editHint={editHint}
                     onEdit={() => jumpToEdit(nodeId)}
                   />
                 )}
 
-                {/* Active Turn Body — zero button chrome, pure typographic choices & underline inputs */}
-                {showBody && (
+                {/* Active Turn Body — zero button chrome, smooth grid-row height reveal */}
+                {isActive && (
                   <div
-                    className={`flex flex-col gap-1.5 ${
-                      isReducedMotion ? '' : 'animate-[obCascadeReveal_260ms_cubic-bezier(0.22,1,0.36,1)_both]'
-                    }`}
+                    className={`onb-dialogue-expand ${showBody ? 'is-open' : ''}`}
+                    aria-hidden={!showBody}
                   >
+                    <div className="onb-dialogue-expand-inner">
+                      <div className="flex flex-col gap-1.5 pt-1">
                     {nodeId === 'password' && (
                       <form
                         onSubmit={(e) => {
@@ -1095,15 +1759,15 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
                         className="flex flex-col gap-4 max-w-[380px] pt-1"
                       >
                         <input
+                          data-onb-primary-input="true"
                           type="password"
-                          autoFocus
                           value={pwValue}
                           onChange={(e) => {
                             setPwValue(e.target.value);
                             if (pwError) setPwError(null);
                           }}
                           placeholder={isAr ? 'كلمة المرور الجديدة' : isFr ? 'Nouveau mot de passe' : 'New password'}
-                          className="w-full bg-transparent border-0 border-b border-[#14110F]/25 focus:border-[#14110F] py-2 text-[16px] text-[#14110F] placeholder:text-[#9A948E] outline-none transition-colors"
+                          className="w-full bg-transparent border-0 border-b border-[#14110F]/25 focus:border-[#14110F] focus:shadow-[0_1px_0_0_#14110F] py-2 text-[16px] text-[#14110F] placeholder:text-[#9A948E] outline-none transition-[border-color,box-shadow] duration-150"
                         />
                         <input
                           type="password"
@@ -1113,7 +1777,7 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
                             if (pwError) setPwError(null);
                           }}
                           placeholder={isAr ? 'تأكيد كلمة المرور' : isFr ? 'Confirmer le mot de passe' : 'Confirm password'}
-                          className="w-full bg-transparent border-0 border-b border-[#14110F]/25 focus:border-[#14110F] py-2 text-[16px] text-[#14110F] placeholder:text-[#9A948E] outline-none transition-colors"
+                          className="w-full bg-transparent border-0 border-b border-[#14110F]/25 focus:border-[#14110F] focus:shadow-[0_1px_0_0_#14110F] py-2 text-[16px] text-[#14110F] placeholder:text-[#9A948E] outline-none transition-[border-color,box-shadow] duration-150"
                         />
                         {pwError && (
                           <p role="alert" className="text-[13.5px] text-[#B83A10]">
@@ -1140,9 +1804,10 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
                           key={opt.id}
                           label={opt.label}
                           selected={primaryFrustration === opt.id}
+                          dimmed={isNodeCommitting && committing?.choiceKey !== opt.id}
                           onClick={() => {
                             onSelectFrustration(opt.id);
-                            advanceAfter('frustration');
+                            advanceAfter('frustration', 240, opt.id);
                           }}
                         />
                       ))}
@@ -1153,9 +1818,10 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
                           key={opt.id}
                           label={opt.label}
                           selected={selectedGoalId === opt.id}
+                          dimmed={isNodeCommitting && committing?.choiceKey !== opt.id}
                           onClick={() => {
                             onSelectGoal(opt.id);
-                            advanceAfter('goal');
+                            advanceAfter('goal', 240, opt.id);
                           }}
                           secondaryAction={
                             <button
@@ -1178,9 +1844,10 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
                           key={opt.id}
                           label={opt.label}
                           selected={dailyWorkflow === opt.id}
+                          dimmed={isNodeCommitting && committing?.choiceKey !== opt.id}
                           onClick={() => {
                             onSelectWorkflow(opt.id);
-                            advanceAfter('workflow');
+                            advanceAfter('workflow', 240, opt.id);
                           }}
                         />
                       ))}
@@ -1193,9 +1860,10 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
                           label={tier.label[langKey]}
                           trailing={tier.headcountRange[langKey]}
                           selected={teamScale === id}
+                          dimmed={isNodeCommitting && committing?.choiceKey !== id}
                           onClick={() => {
                             onSelectTeamScale(id);
-                            advanceAfter('team_scale');
+                            advanceAfter('team_scale', 240, id);
                           }}
                         />
                       ))}
@@ -1206,9 +1874,10 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
                           key={opt.id}
                           label={opt.label}
                           selected={settlementStyle === opt.id}
+                          dimmed={isNodeCommitting && committing?.choiceKey !== opt.id}
                           onClick={() => {
                             onSelectSettlement(opt.id);
-                            advanceAfter('settlement');
+                            advanceAfter('settlement', 240, opt.id);
                           }}
                         />
                       ))}
@@ -1216,8 +1885,8 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
                     {nodeId === 'trade' && (
                       <div className="flex flex-col gap-3 pt-1 max-w-[460px]">
                         <input
+                          data-onb-primary-input="true"
                           type="text"
-                          autoFocus
                           value={catalogSearchQuery}
                           onChange={(e) => {
                             setSkippedTrade(false);
@@ -1256,7 +1925,7 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
                               ? 'Ex : salon, restaurant, BTP…'
                               : 'e.g. clinic, salon, agency…'
                           }
-                          className="w-full bg-transparent border-0 border-b border-[#14110F]/25 focus:border-[#14110F] py-2 text-[17px] text-[#14110F] placeholder:text-[#9A948E] outline-none transition-colors"
+                          className="w-full bg-transparent border-0 border-b border-[#14110F]/25 focus:border-[#14110F] focus:shadow-[0_1px_0_0_#14110F] py-2 text-[17px] text-[#14110F] placeholder:text-[#9A948E] outline-none transition-[border-color,box-shadow] duration-150"
                         />
 
                         {catalogSearchQuery.trim().length > 0 && (
@@ -1327,9 +1996,10 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
                             key={src.id}
                             label={isAr ? src.labelAr : isFr ? src.labelFr : src.labelEn}
                             selected={referralSource === src.id}
+                            dimmed={isNodeCommitting && committing?.choiceKey !== src.id}
                             onClick={() => {
                               onSelectReferral(src.id);
-                              advanceAfter('referral');
+                              advanceAfter('referral', 240, src.id);
                             }}
                           />
                         ))}
@@ -1411,131 +2081,345 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
                       </div>
                     )}
 
-                    {nodeId === 'tailor' && (
-                      <div className="flex flex-col gap-5 pt-1">
-                        {showLocationsQ && (
-                          <div className="flex flex-col gap-1">
-                            <span className="text-[13px] text-[#8E8983]">
-                              {isAr ? 'الفروع' : isFr ? 'Sites' : 'Locations'}
-                            </span>
-                            {(
-                              [
-                                { id: 'single' as LocationSetupMode, label: isAr ? 'موقع واحد فقط' : isFr ? 'Un seul site' : 'One location' },
-                                { id: 'multi' as LocationSetupMode, label: isAr ? 'عدة فروع أو مواقع' : isFr ? 'Plusieurs sites' : 'Multiple branches' },
-                              ] as const
-                            ).map((opt) => (
-                              <TextChoice
-                                key={opt.id}
-                                selected={tailorAnswers.locations === opt.id}
-                                label={opt.label}
-                                onClick={() =>
-                                  onChangeTailorAnswers({
-                                    ...tailorAnswers,
-                                    locations: opt.id,
-                                  })
-                                }
-                              />
-                            ))}
-                          </div>
-                        )}
+                    {nodeId === 'tailor' && (() => {
+                      const safeIdx = Math.min(tailorStepIdx, Math.max(0, tailorSubSteps.length - 1));
+                      const activeSubId = tailorSubSteps[safeIdx];
 
-                        {showWebsiteQ && (
-                          <div className="flex flex-col gap-1">
-                            <span className="text-[13px] text-[#8E8983]">
-                              {isAr ? 'الموقع الإلكتروني' : isFr ? 'Site web' : 'Website'}
-                            </span>
-                            {(
-                              [
-                                { id: 'build' as WebsiteSetupMode, label: isAr ? 'إنشاء موقع في أتريوم' : isFr ? 'Créer mon site sur Atrium' : 'Build one in Atrium' },
-                                { id: 'have_one' as WebsiteSetupMode, label: isAr ? 'لدي موقع بالفعل' : isFr ? "J'ai déjà un site" : 'I already have one' },
-                                { id: 'not_needed' as WebsiteSetupMode, label: isAr ? 'لا أحتاجه حالياً' : isFr ? 'Pas besoin pour le moment' : 'Not needed right now' },
-                              ] as const
-                            ).map((opt) => (
-                              <TextChoice
-                                key={opt.id}
-                                selected={tailorAnswers.websiteMode === opt.id}
-                                label={opt.label}
-                                onClick={() =>
-                                  onChangeTailorAnswers({
-                                    ...tailorAnswers,
-                                    websiteMode: opt.id,
-                                  })
-                                }
-                              />
-                            ))}
-                          </div>
-                        )}
+                      const activeMultiCount = categoryQuestions.reduce((acc, q) => {
+                        const checked =
+                          tailorAnswers.categoryAnswers[q.id] !== undefined
+                            ? tailorAnswers.categoryAnswers[q.id]
+                            : q.defaultValue;
+                        return acc + (checked ? 1 : 0);
+                      }, 0);
 
-                        {showTasksQ && (
-                          <div className="flex flex-col gap-1">
-                            <span className="text-[13px] text-[#8E8983]">
-                              {isAr ? 'المهام اليومية' : isFr ? 'Tâches quotidiennes' : 'Daily tasks'}
-                            </span>
+                      const locationOptions: ReadonlyArray<{ id: LocationSetupMode; label: string }> = [
+                        {
+                          id: 'single',
+                          label: isAr
+                            ? 'فرع واحد فقط'
+                            : isFr
+                            ? 'Un seul établissement'
+                            : 'One branch / location',
+                        },
+                        {
+                          id: 'multi',
+                          label: isAr
+                            ? 'عدة فروع أو مقرات'
+                            : isFr
+                            ? 'Plusieurs établissements'
+                            : 'Multiple branches',
+                        },
+                      ];
+
+                      const websiteOptions: ReadonlyArray<{ id: WebsiteSetupMode; label: string }> = [
+                        {
+                          id: 'build',
+                          label: isAr
+                            ? 'إنشاء موقع إلكتروني في أتريوم'
+                            : isFr
+                            ? 'Créer mon site internet sur Atrium'
+                            : 'Build a website in Atrium',
+                        },
+                        {
+                          id: 'have_one',
+                          label: isAr
+                            ? 'لدي موقع إلكتروني بالفعل'
+                            : isFr
+                            ? "J'ai déjà un site internet"
+                            : 'I already have a website',
+                        },
+                        {
+                          id: 'not_needed',
+                          label: isAr
+                            ? 'لا أحتاجه حالياً'
+                            : isFr
+                            ? 'Pas besoin pour le moment'
+                            : 'Not needed right now',
+                        },
+                      ];
+
+                      const subTitleFor = (id: TailorSubStepId): string => {
+                        switch (id) {
+                          case 'locations':
+                            return isAr
+                              ? 'الفروع والمقرات'
+                              : isFr
+                              ? 'Établissements & succursales'
+                              : 'Locations & branches';
+                          case 'website':
+                            return isAr
+                              ? 'الموقع الإلكتروني'
+                              : isFr
+                              ? 'Site internet'
+                              : 'Website';
+                          case 'tasks':
+                            return isAr
+                              ? 'المهام اليومية'
+                              : isFr
+                              ? 'Tâches quotidiennes'
+                              : 'Daily tasks';
+                          case 'workflow':
+                            return isAr
+                              ? 'تفاصيل النشاط'
+                              : isFr
+                              ? 'Votre activité'
+                              : 'Your workflow';
+                        }
+                      };
+
+                      const subSummaryFor = (id: TailorSubStepId): string => {
+                        switch (id) {
+                          case 'locations':
+                            return (
+                              locationOptions.find((o) => o.id === tailorAnswers.locations)?.label ||
+                              locationOptions[0].label
+                            );
+                          case 'website':
+                            return (
+                              websiteOptions.find((o) => o.id === tailorAnswers.websiteMode)?.label ||
+                              websiteOptions[0].label
+                            );
+                          case 'tasks':
+                            return tailorAnswers.useTasks
+                              ? isAr
+                                ? 'المهام اليومية مفعّلة'
+                                : isFr
+                                ? 'Tâches & routines activées'
+                                : 'Tasks & routines enabled'
+                              : isAr
+                              ? 'المهام اليومية مخفية'
+                              : isFr
+                              ? 'Tâches & routines masquées'
+                              : 'Tasks & routines hidden';
+                          case 'workflow':
+                            return isAr
+                              ? `${activeMultiCount} خيار مفعّل`
+                              : isFr
+                              ? `${activeMultiCount} activé${activeMultiCount > 1 ? 's' : ''}`
+                              : `${activeMultiCount} enabled`;
+                        }
+                      };
+
+                      if (tailorSubSteps.length === 0) {
+                        return (
+                          <div className="pt-1">
                             <TextChoice
-                              selected={tailorAnswers.useTasks}
-                              label={
-                                tailorAnswers.useTasks
-                                  ? isAr ? 'تفعيل شاشة المهام والروتين' : isFr ? 'Activer Tâches & routines' : 'Keep Tasks & routines enabled'
-                                  : isAr ? 'إخفاء المهام حالياً' : isFr ? 'Masquer Tâches pour le moment' : 'Hide Tasks for now'
-                              }
-                              onClick={() =>
-                                onChangeTailorAnswers({
-                                  ...tailorAnswers,
-                                  useTasks: !tailorAnswers.useTasks,
-                                })
-                              }
+                              mode="action"
+                              selected
+                              label={isAr ? 'متابعة ←' : isFr ? 'Continuer →' : 'Continue →'}
+                              onClick={() => advanceAfter('tailor', 140)}
                             />
                           </div>
-                        )}
+                        );
+                      }
 
-                        {categoryQuestions.length > 0 && (
-                          <div className="flex flex-col gap-1">
-                            <span className="text-[13px] text-[#8E8983]">
-                              {isAr ? 'تفاصيل النشاط' : isFr ? 'Votre activité' : 'Your workflow'}
-                            </span>
-                            {categoryQuestions.map((q) => {
-                              const checked =
-                                tailorAnswers.categoryAnswers[q.id] !== undefined
-                                  ? tailorAnswers.categoryAnswers[q.id]
-                                  : q.defaultValue;
-                              return (
+                      return (
+                        <div className="flex flex-col gap-4 pt-1">
+                          {/* Previously answered tailor sub-questions collapse into editable lines */}
+                          {tailorSubSteps.slice(0, safeIdx).map((subId, idx) => (
+                            <div key={subId} className="flex flex-col gap-0.5">
+                              <span className="text-[12.5px] text-[#9A948E]">
+                                {subTitleFor(subId)}
+                              </span>
+                              <LockedAnswer
+                                text={subSummaryFor(subId)}
+                                onEdit={() => {
+                                  if (advanceTimerRef.current !== null) {
+                                    window.clearTimeout(advanceTimerRef.current);
+                                  }
+                                  setCommitting(null);
+                                  setTailorStepIdx(idx);
+                                }}
+                                editHint={editHint}
+                              />
+                            </div>
+                          ))}
+
+                          {/* Current tailor sub-question (revealed strictly one by one) */}
+                          <div
+                            key={activeSubId}
+                            className="flex flex-col gap-1.5 pt-1 animate-in fade-in duration-200"
+                          >
+                            {activeSubId === 'locations' && (
+                              <>
+                                <span className="text-[13px] text-[#8E8983]">
+                                  {subTitleFor('locations')}
+                                </span>
+                                {locationOptions.map((opt) => (
+                                  <TextChoice
+                                    key={opt.id}
+                                    mode="single"
+                                    selected={tailorAnswers.locations === opt.id}
+                                    dimmed={
+                                      isNodeCommitting &&
+                                      committing?.choiceKey !== `loc:${opt.id}`
+                                    }
+                                    label={opt.label}
+                                    onClick={() => {
+                                      onChangeTailorAnswers({
+                                        ...tailorAnswers,
+                                        locations: opt.id,
+                                      });
+                                      advanceTailorSubStep('locations', `loc:${opt.id}`);
+                                    }}
+                                  />
+                                ))}
+                              </>
+                            )}
+
+                            {activeSubId === 'website' && (
+                              <>
+                                <span className="text-[13px] text-[#8E8983]">
+                                  {subTitleFor('website')}
+                                </span>
+                                {websiteOptions.map((opt) => (
+                                  <TextChoice
+                                    key={opt.id}
+                                    mode="single"
+                                    selected={tailorAnswers.websiteMode === opt.id}
+                                    dimmed={
+                                      isNodeCommitting &&
+                                      committing?.choiceKey !== `web:${opt.id}`
+                                    }
+                                    label={opt.label}
+                                    onClick={() => {
+                                      onChangeTailorAnswers({
+                                        ...tailorAnswers,
+                                        websiteMode: opt.id,
+                                      });
+                                      advanceTailorSubStep('website', `web:${opt.id}`);
+                                    }}
+                                  />
+                                ))}
+                              </>
+                            )}
+
+                            {activeSubId === 'tasks' && (
+                              <>
+                                <span className="text-[13px] text-[#8E8983]">
+                                  {subTitleFor('tasks')}
+                                </span>
                                 <TextChoice
-                                  key={q.id}
-                                  selected={checked}
-                                  label={q.label[language] || q.label.en}
-                                  onClick={() =>
+                                  mode="single"
+                                  selected={tailorAnswers.useTasks}
+                                  dimmed={
+                                    isNodeCommitting && committing?.choiceKey !== 'tasks:on'
+                                  }
+                                  label={
+                                    isAr
+                                      ? 'تفعيل المهام والروتين اليومي'
+                                      : isFr
+                                      ? 'Activer les tâches & routines'
+                                      : 'Enable daily tasks & routines'
+                                  }
+                                  onClick={() => {
                                     onChangeTailorAnswers({
                                       ...tailorAnswers,
-                                      categoryAnswers: {
-                                        ...tailorAnswers.categoryAnswers,
-                                        [q.id]: !checked,
-                                      },
-                                    })
-                                  }
+                                      useTasks: true,
+                                    });
+                                    advanceTailorSubStep('tasks', 'tasks:on');
+                                  }}
                                 />
-                              );
-                            })}
+                                <TextChoice
+                                  mode="single"
+                                  selected={!tailorAnswers.useTasks}
+                                  dimmed={
+                                    isNodeCommitting && committing?.choiceKey !== 'tasks:off'
+                                  }
+                                  label={
+                                    isAr
+                                      ? 'إخفاء المهام حالياً'
+                                      : isFr
+                                      ? 'Masquer pour le moment'
+                                      : 'Keep hidden for now'
+                                  }
+                                  onClick={() => {
+                                    onChangeTailorAnswers({
+                                      ...tailorAnswers,
+                                      useTasks: false,
+                                    });
+                                    advanceTailorSubStep('tasks', 'tasks:off');
+                                  }}
+                                />
+                              </>
+                            )}
+
+                            {activeSubId === 'workflow' && (
+                              <>
+                                <div className="flex items-baseline justify-between gap-4">
+                                  <span className="text-[13px] text-[#8E8983]">
+                                    {subTitleFor('workflow')}
+                                  </span>
+                                  <span className="text-[12.5px] text-[#9A948E]">
+                                    {isAr
+                                      ? 'اختر كل ما ينطبق'
+                                      : isFr
+                                      ? 'Choisissez tout ce qui s’applique'
+                                      : 'Select any that apply'}
+                                  </span>
+                                </div>
+                                {categoryQuestions.map((q) => {
+                                  const checked =
+                                    tailorAnswers.categoryAnswers[q.id] !== undefined
+                                      ? tailorAnswers.categoryAnswers[q.id]
+                                      : q.defaultValue;
+                                  return (
+                                    <TextChoice
+                                      key={q.id}
+                                      mode="multi"
+                                      selected={checked}
+                                      label={q.label[language] || q.label.en}
+                                      onClick={() =>
+                                        onChangeTailorAnswers({
+                                          ...tailorAnswers,
+                                          categoryAnswers: {
+                                            ...tailorAnswers.categoryAnswers,
+                                            [q.id]: !checked,
+                                          },
+                                        })
+                                      }
+                                    />
+                                  );
+                                })}
+
+                                <p className="text-[13.5px] leading-[21px] text-[#8E8983] pt-2">
+                                  {isAr
+                                    ? `سيتم تفعيل ${tailorPlan.activeScreens.length + 1} شاشة: الرئيسية، `
+                                    : isFr
+                                    ? `${tailorPlan.activeScreens.length + 1} écrans activés : Accueil, `
+                                    : `${tailorPlan.activeScreens.length + 1} screens ready: Home, `}
+                                  {tailorPlan.activeScreens
+                                    .map((s) => s.label[language] || s.label.en)
+                                    .join(' · ')}
+                                </p>
+
+                                <div className="pt-1">
+                                  <TextChoice
+                                    mode="action"
+                                    selected
+                                    label={
+                                      activeMultiCount > 0
+                                        ? isAr
+                                          ? `متابعة بـ ${activeMultiCount} اختيار ←`
+                                          : isFr
+                                          ? `Continuer avec ${activeMultiCount} sélectionné${activeMultiCount > 1 ? 's' : ''} →`
+                                          : `Continue with ${activeMultiCount} selected →`
+                                        : isAr
+                                        ? 'متابعة ←'
+                                        : isFr
+                                        ? 'Continuer →'
+                                        : 'Continue →'
+                                    }
+                                    onClick={() => advanceAfter('tailor', 140)}
+                                  />
+                                </div>
+                              </>
+                            )}
                           </div>
-                        )}
-
-                        <p className="text-[13.5px] leading-[21px] text-[#8E8983] pt-1">
-                          {isAr
-                            ? `سيتم تفعيل ${tailorPlan.activeScreens.length + 1} شاشة: الرئيسية، `
-                            : isFr
-                            ? `${tailorPlan.activeScreens.length + 1} écrans activés : Accueil, `
-                            : `${tailorPlan.activeScreens.length + 1} screens ready: Home, `}
-                          {tailorPlan.activeScreens.map((s) => s.label[language] || s.label.en).join(' · ')}
-                        </p>
-
-                        <div className="pt-1">
-                          <TextChoice
-                            selected
-                            label={isAr ? 'متابعة ←' : isFr ? 'Continuer →' : 'Continue →'}
-                            onClick={() => advanceAfter('tailor')}
-                          />
                         </div>
-                      </div>
-                    )}
+                      );
+                    })()}
 
                     {nodeId === 'business' && (
                       <form
@@ -1546,14 +2430,14 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
                         className="flex flex-col gap-4 max-w-[440px] pt-1"
                       >
                         <input
+                          data-onb-primary-input="true"
                           type="text"
-                          autoFocus
                           value={workspaceName}
                           onChange={(e) => onChangeWorkspaceName(e.target.value)}
                           placeholder={
                             isAr ? 'اسم المؤسسة أو النشاط' : isFr ? 'Nom de l’entreprise' : 'Business name'
                           }
-                          className="w-full bg-transparent border-0 border-b border-[#14110F]/25 focus:border-[#14110F] py-2 text-[17px] text-[#14110F] placeholder:text-[#9A948E] outline-none transition-colors"
+                          className="w-full bg-transparent border-0 border-b border-[#14110F]/25 focus:border-[#14110F] focus:shadow-[0_1px_0_0_#14110F] py-2 text-[17px] text-[#14110F] placeholder:text-[#9A948E] outline-none transition-[border-color,box-shadow] duration-150"
                         />
                         <input
                           type="tel"
@@ -1563,7 +2447,7 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
                           placeholder={
                             isAr ? 'رقم الهاتف (0550...)' : isFr ? 'Téléphone (0550...)' : 'Phone (0550...)'
                           }
-                          className="w-full bg-transparent border-0 border-b border-[#14110F]/25 focus:border-[#14110F] py-2 text-[17px] tabular-nums text-[#14110F] placeholder:text-[#9A948E] outline-none transition-colors text-start"
+                          className="w-full bg-transparent border-0 border-b border-[#14110F]/25 focus:border-[#14110F] focus:shadow-[0_1px_0_0_#14110F] py-2 text-[17px] tabular-nums text-[#14110F] placeholder:text-[#9A948E] outline-none transition-[border-color,box-shadow] duration-150 text-start"
                         />
                         <input
                           type="text"
@@ -1572,13 +2456,13 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
                           placeholder={
                             isAr ? 'العنوان (اختياري)' : isFr ? 'Adresse (optionnel)' : 'Address (optional)'
                           }
-                          className="w-full bg-transparent border-0 border-b border-[#14110F]/25 focus:border-[#14110F] py-2 text-[16px] text-[#14110F] placeholder:text-[#9A948E] outline-none transition-colors"
+                          className="w-full bg-transparent border-0 border-b border-[#14110F]/25 focus:border-[#14110F] focus:shadow-[0_1px_0_0_#14110F] py-2 text-[16px] text-[#14110F] placeholder:text-[#9A948E] outline-none transition-[border-color,box-shadow] duration-150"
                         />
                         <select
                           value={wilayaCode}
                           onChange={(e) => onChangeWilayaCode(e.target.value)}
                           aria-label={isAr ? 'الولاية' : isFr ? 'Wilaya' : 'Wilaya'}
-                          className="w-full bg-transparent border-0 border-b border-[#14110F]/25 focus:border-[#14110F] py-2 text-[16px] text-[#14110F] outline-none transition-colors cursor-pointer"
+                          className="w-full bg-transparent border-0 border-b border-[#14110F]/25 focus:border-[#14110F] focus:shadow-[0_1px_0_0_#14110F] py-2 text-[16px] text-[#14110F] outline-none transition-[border-color,box-shadow] duration-150 cursor-pointer"
                         >
                           {wilayaOptions.map((w) => (
                             <option key={w.value} value={w.value}>
@@ -1650,6 +2534,7 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
                         {showLicenseInput && (
                           <div className="flex flex-col gap-2.5 py-2 max-w-[440px]">
                             <input
+                              data-onb-license-input="true"
                               type="text"
                               dir="ltr"
                               value={licenseKeyInput}
@@ -1672,7 +2557,7 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
                                 }
                               }}
                               placeholder="ATR-GROWTH-YR-..."
-                              className="w-full bg-transparent border-0 border-b border-[#14110F]/25 focus:border-[#14110F] py-2 text-[15px] tabular-nums text-[#14110F] placeholder:text-[#9A948E] outline-none"
+                              className="w-full bg-transparent border-0 border-b border-[#14110F]/25 focus:border-[#14110F] focus:shadow-[0_1px_0_0_#14110F] py-2 text-[15px] tabular-nums text-[#14110F] placeholder:text-[#9A948E] outline-none transition-[border-color,box-shadow] duration-150"
                             />
                             {licenseKeyError && (
                               <p role="alert" className="text-[13px] text-[#B83A10]">
@@ -1835,6 +2720,8 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
                         </div>
                       </div>
                     )}
+                      </div>
+                    </div>
                   </div>
                 )}
               </section>
@@ -1844,6 +2731,22 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
           <div ref={bottomAnchorRef} className="h-4 shrink-0" />
         </div>
       </div>
+
+      {/* Quiet floating jump cue shown only when user manually scrolls away from the active question */}
+      {introStage >= 2 && userScrolledAway && activeNodeId && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center px-6">
+          <button
+            type="button"
+            onClick={() => {
+              setUserScrolledAway(false);
+              scrollActiveNodeIntoReadingZone(activeNodeId, true);
+            }}
+            className="pointer-events-auto bg-[#FFFFFF]/95 backdrop-blur-sm border border-[#14110F]/12 px-3.5 py-1.5 text-[13px] font-medium text-[#14110F] hover:border-[#14110F]/30 cursor-pointer transition-colors focus-visible:outline-none focus-visible:underline underline-offset-4"
+          >
+            {isAr ? '↓ السؤال الحالي' : isFr ? '↓ Question actuelle' : '↓ Back to current'}
+          </button>
+        </div>
+      )}
     </div>
   );
 };

@@ -3221,18 +3221,12 @@ export default function App() {
   };
 
   const handleStartOnboardingFromLogin = useCallback(() => {
-    runCurtainTransition(
-      () => {
+    void loadPowerOnboarding()
+      .catch(() => undefined)
+      .finally(() => {
         openOnboarding();
-      },
-      {
-        direction: 'forward',
-        tone: 'warm',
-        preloadPromise: loadPowerOnboarding(),
-        exitImmediatelyAfterCommit: true,
-      }
-    );
-  }, [openOnboarding, runCurtainTransition]);
+      });
+  }, [openOnboarding]);
 
   const clearVerifyParam = useCallback(() => {
     setVerifyParamToken(null);

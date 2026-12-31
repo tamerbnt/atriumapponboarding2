@@ -63,7 +63,7 @@ const CHAPTERS: ReadonlyArray<ChapterSpec> = [
         steps: [
           { en: 'Create a daily, weekly, or monthly routine.', fr: 'Créez un modèle quotidien, hebdomadaire ou mensuel.', ar: 'أنشئ روتيناً يومياً أو أسبوعياً أو شهرياً.' },
           { en: 'Review upcoming due dates in the calendar pod.', fr: 'Consultez les échéances dans la vue calendrier.', ar: 'راجع المواعيد القادمة في عرض التقويم.' },
-          { en: 'Keep shifts consistent across every location.', fr: 'Gardez la même rigueur sur chaque équipe et site.', ar: 'حافظ على نفس جودة التنفيذ في كل فرع.' },
+          { en: 'Keep shifts consistent across every location.', fr: 'Gardez la même rigueur sur chaque équipe et agence.', ar: 'حافظ على نفس جودة التنفيذ في كل فرع.' },
         ],
       },
       {
@@ -123,11 +123,11 @@ const CHAPTERS: ReadonlyArray<ChapterSpec> = [
         ],
       },
       {
-        label: { en: 'Multi-Branch & WMS', fr: 'Sites & Stock', ar: 'الفروع والمستودعات' },
+        label: { en: 'Multi-Branch & WMS', fr: 'Agences & Stock', ar: 'الفروع والمستودعات' },
         value: { en: 'QR & Barcodes', fr: 'QR & Codes', ar: 'QR وباركود' },
         description: {
           en: 'Manage multiple locations with warehouse barcode printing, camera scanning, and smart QR verification passes.',
-          fr: 'Pilotez plusieurs sites avec impression codes-barres, scan caméra et passes QR vérifiables.',
+          fr: 'Pilotez plusieurs établissements avec impression codes-barres, scan caméra et passes QR vérifiables.',
           ar: 'أدر عدة فروع مع طباعة الباركود ومسح الكاميرا وبطاقات التحقق عبر QR.',
         },
         steps: [
@@ -515,11 +515,11 @@ const CHAPTERS: ReadonlyArray<ChapterSpec> = [
         ],
       },
       {
-        label: { en: 'Website Studio', fr: 'Site web', ar: 'استوديو الموقع' },
-        value: { en: 'Live site', fr: 'En direct', ar: 'موقع حي' },
+        label: { en: 'Website Studio', fr: 'Site internet', ar: 'استوديو الموقع الإلكتروني' },
+        value: { en: 'Live website', fr: 'En direct', ar: 'موقع حي' },
         description: {
-          en: 'Built-in site builder with custom sections, live preview, and direct ERP conversions for signups and admissions.',
-          fr: 'Créateur de site intégré avec sections libres, aperçu direct et conversions ERP (inscriptions, admissions).',
+          en: 'Built-in website builder with custom sections, live preview, and direct ERP conversions for signups and admissions.',
+          fr: 'Créateur de site internet intégré avec sections libres, aperçu direct et conversions ERP (inscriptions, admissions).',
           ar: 'منشئ مواقع مدمج بأقسام مخصصة ومعاينة مباشرة وتحويل التسجيلات مباشرة للنظام.',
         },
         steps: [
@@ -585,8 +585,8 @@ const CHAPTERS: ReadonlyArray<ChapterSpec> = [
         ],
       },
       {
-        label: { en: 'Business & Branches', fr: 'Entreprise & Sites', ar: 'الشركة والفروع' },
-        value: { en: 'Multi-branch', fr: 'Multi-sites', ar: 'متعدد الفروع' },
+        label: { en: 'Business & Branches', fr: 'Entreprise & Agences', ar: 'الشركة والفروع' },
+        value: { en: 'Multi-branch', fr: 'Multi-succursales', ar: 'متعدد الفروع' },
         description: {
           en: 'Run one headquarters or multiple locations under one account with separate stock, numbering, staff access, and combined views.',
           fr: 'Gérez un siège ou plusieurs agences sous un seul compte : stocks, numérotations, droits d’équipe et vue consolidée.',
@@ -594,7 +594,7 @@ const CHAPTERS: ReadonlyArray<ChapterSpec> = [
         },
         steps: [
           { en: 'Configure your business profile and create branches in Settings.', fr: 'Réglez votre entreprise et ajoutez vos agences dans Réglages.', ar: 'اضبط بيانات شركتك وأضف الفروع من الإعدادات.' },
-          { en: 'Assign teammates, inventory, and invoice sequences per site.', fr: 'Affectez équipes, stocks et numérotations à chaque site.', ar: 'خصص الموظفين والمخزون وترقيم الفواتير لكل فرع.' },
+          { en: 'Assign teammates, inventory, and invoice sequences per branch.', fr: 'Affectez équipes, stocks et numérotations à chaque établissement.', ar: 'خصص الموظفين والمخزون وترقيم الفواتير لكل فرع.' },
           { en: 'Switch Workspace between one branch or all locations live.', fr: 'Basculez Workspace entre une agence ou tout le réseau.', ar: 'بدّل مساحة العمل بين فرع واحد أو جميع الفروع.' },
         ],
       },
@@ -664,7 +664,7 @@ const CHAPTERS: ReadonlyArray<ChapterSpec> = [
         },
         steps: [
           { en: 'Daily operations post automatically into SCF journals.', fr: 'Vos opérations alimentent automatiquement les journaux SCF.', ar: 'تُسجل العمليات اليومية تلقائياً في يوميات SCF.' },
-          { en: 'Filter the general ledger by date range, account, or site.', fr: 'Filtrez le grand livre par période, compte ou agence.', ar: 'صفّ دفتر الأستاذ حسب الفترة أو الحساب أو الفرع.' },
+          { en: 'Filter the general ledger by date range, account, or branch.', fr: 'Filtrez le grand livre par période, compte ou agence.', ar: 'صفّ دفتر الأستاذ حسب الفترة أو الحساب أو الفرع.' },
           { en: 'Close periods and export CSV or printable statements.', fr: 'Clôturez la période et exportez CSV ou états imprimables.', ar: 'أقفل الفترة وصدّر تقارير CSV أو نسخاً للطباعة.' },
         ],
       },
@@ -1072,7 +1072,7 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
         data-switching={isSwitching ? 'true' : 'false'}
         data-no-edge-nav="true"
         data-sound="none"
-        className="atrium-dock-sheet-shell absolute inset-x-2.5 sm:inset-x-4 bottom-[100px] sm:bottom-[118px] z-[42] h-[430px] sm:h-[388px] max-h-[calc(100%-118px)] sm:max-h-[calc(100%-136px)] flex flex-col"
+        className="atrium-dock-sheet-shell absolute inset-x-2.5 sm:inset-x-4 bottom-[86px] sm:bottom-[100px] z-[42] h-[430px] sm:h-[388px] max-h-[calc(100%-104px)] sm:max-h-[calc(100%-118px)] flex flex-col"
       >
         <div
           style={{
@@ -1347,7 +1347,7 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
         aria-hidden={!isDockRevealed || isSheetOpen}
         onClick={() => hideDock(true)}
         style={{ fontFamily: bodyFont }}
-        className="atrium-dock-hide-btn absolute bottom-[100px] sm:bottom-[120px] left-1/2 z-[41] inline-flex items-center gap-1 px-2.5 py-1 text-[12px] leading-none font-medium text-[#6E6862] hover:text-[#14110F] bg-transparent border-0 cursor-pointer rounded-[8px]"
+        className="atrium-dock-hide-btn absolute bottom-[86px] sm:bottom-[100px] left-1/2 z-[41] inline-flex items-center gap-1 px-2.5 py-1 text-[12px] leading-none font-medium text-[#6E6862] hover:text-[#14110F] bg-transparent border-0 cursor-pointer rounded-[8px]"
       >
         <span>{isAr ? 'إخفاء' : isFr ? 'Masquer' : 'Hide'}</span>
         <ChevronDown size={13} strokeWidth={1.9} aria-hidden="true" />
@@ -1387,8 +1387,6 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
                 id={`auth-dock-tab-${ch.id}`}
                 type="button"
                 role="tab"
-                data-sq="tile"
-                data-sq-border="none"
                 data-revealed={isDockRevealed ? 'true' : 'false'}
                 data-wave={isWaveCrest ? 'true' : 'false'}
                 data-active={isActive ? 'true' : 'false'}
@@ -1402,14 +1400,14 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
                 onKeyDown={(e) => handleDockKeyDown(e, idx)}
                 style={
                   {
-                    backgroundColor: ch.bg,
+                    '--dock-bg': ch.bg,
                     color: ch.ink,
                     flexGrow: targetFlexGrow,
                     flexBasis: 0,
                     '--dock-idx': idx,
                   } as React.CSSProperties
                 }
-                className={`atrium-dock-tile relative snap-start scroll-mx-3 sm:scroll-mx-4 rounded-[var(--r-tile,12px)] flex items-center justify-start text-start shrink-0 overflow-hidden cursor-pointer ${
+                className={`atrium-dock-tile relative snap-start scroll-mx-3 sm:scroll-mx-4 rounded-[var(--r-tile,12px)] flex items-center justify-start text-start shrink-0 cursor-pointer ${
                   isActive
                     ? 'min-w-[310px] sm:min-w-[440px] md:min-w-[540px] px-4 sm:px-5'
                     : 'min-w-[104px] sm:min-w-[116px] lg:min-w-[126px] px-3 sm:px-3.5'
@@ -1449,8 +1447,6 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
           href={LANDING_PAGE_URL}
           target="_blank"
           rel="noopener noreferrer"
-          data-sq="tile"
-          data-sq-border="none"
           data-revealed={isDockRevealed ? 'true' : 'false'}
           data-wave={
             isDockRevealed && waveActive && activeChapter === null && waveIndex === CHAPTERS.length
@@ -1463,14 +1459,14 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
           onClick={stopWave}
           style={
             {
-              backgroundColor: '#B83D18',
+              '--dock-bg': '#B83D18',
               color: '#FFFFFF',
               flexGrow: 1,
               flexBasis: 'auto',
               '--dock-idx': CHAPTERS.length,
             } as React.CSSProperties
           }
-          className="atrium-dock-tile relative min-w-[152px] sm:min-w-[168px] snap-start scroll-mx-3 sm:scroll-mx-4 px-3 sm:px-4 rounded-[var(--r-tile,12px)] flex items-center justify-between gap-2 text-start shrink-0 overflow-hidden cursor-pointer no-underline"
+          className="atrium-dock-tile relative min-w-[152px] sm:min-w-[168px] snap-start scroll-mx-3 sm:scroll-mx-4 px-3 sm:px-4 rounded-[var(--r-tile,12px)] flex items-center justify-between gap-2 text-start shrink-0 cursor-pointer no-underline"
         >
           <span
             style={{
