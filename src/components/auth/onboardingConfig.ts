@@ -237,10 +237,14 @@ export function getStage11Greeting(params: {
 export interface OnboardingInferenceInputs {
   selectedTradeCategory?: BusinessCategory | null;
   dailyWorkflow?: string | null;
+  dailyWorkflows?: string[] | null;
   primaryFrustration?: string | null;
+  frustrations?: string[] | null;
   selectedGoalId?: string | null;
+  goalIds?: string[] | null;
   teamScale?: OnboardingTeamScale | null;
   settlementStyle?: string | null;
+  settlementStyles?: string[] | null;
   catalogSearchQuery?: string;
 }
 
@@ -325,123 +329,149 @@ export function scoreOnboardingVerticalRecommendation(
     }
   }
 
-  // 3. Daily customer & operational workflow (Step 3)
-  if (inputs.dailyWorkflow) {
+  const toUniqueList = (list?: string[] | null, single?: string | null): string[] => {
+    const out: string[] = [];
+    if (Array.isArray(list)) {
+      for (const item of list) {
+        if (item && !out.includes(item)) out.push(item);
+      }
+    }
+    if (single && !out.includes(single)) out.push(single);
+    return out;
+  };
+
+  // 3. Daily customer & operational workflow (Step 3 — multi-select supported)
+  const workflows = toUniqueList(inputs.dailyWorkflows, inputs.dailyWorkflow);
+  if (workflows.length > 0) {
     signalCount++;
-    switch (inputs.dailyWorkflow) {
-      case 'walkin_pos':
-        addScore('pos_inventory', 32);
-        addScore('auto_garage', 12);
-        addScore('agriculture_farming', 8);
-        break;
-      case 'appointment_schedule':
-        addScore('appointment_service', 30);
-        addScore('rental_booking', 22);
-        addScore('real_estate', 18);
-        addScore('auto_garage', 16);
-        addScore('legal_accounting', 16);
-        break;
-      case 'membership_turnstile':
-        addScore('membership_session', 32);
-        addScore('education_cohort', 24);
-        addScore('rental_booking', 10);
-        break;
-      case 'project_deliverables':
-        addScore('project_milestone', 30);
-        addScore('freelance_solo', 28);
-        addScore('construction_contractor', 24);
-        addScore('legal_accounting', 20);
-        addScore('manufacturing_production', 18);
-        break;
-      case 'patient_queue':
-        addScore('medical_clinic', 36);
-        addScore('appointment_service', 12);
-        break;
-      case 'wholesale_dispatch':
-        addScore('trading_commercial', 32);
-        addScore('logistics_delivery', 28);
-        addScore('manufacturing_production', 20);
-        addScore('agriculture_farming', 18);
-        break;
+    const w = 1 / Math.sqrt(workflows.length);
+    const addW = (cat: BusinessCategory, pts: number) => addScore(cat, Math.round(pts * w));
+    for (const wf of workflows) {
+      switch (wf) {
+        case 'walkin_pos':
+          addW('pos_inventory', 32);
+          addW('auto_garage', 12);
+          addW('agriculture_farming', 8);
+          break;
+        case 'appointment_schedule':
+          addW('appointment_service', 30);
+          addW('rental_booking', 22);
+          addW('real_estate', 18);
+          addW('auto_garage', 16);
+          addW('legal_accounting', 16);
+          break;
+        case 'membership_turnstile':
+          addW('membership_session', 32);
+          addW('education_cohort', 24);
+          addW('rental_booking', 10);
+          break;
+        case 'project_deliverables':
+          addW('project_milestone', 30);
+          addW('freelance_solo', 28);
+          addW('construction_contractor', 24);
+          addW('legal_accounting', 20);
+          addW('manufacturing_production', 18);
+          break;
+        case 'patient_queue':
+          addW('medical_clinic', 36);
+          addW('appointment_service', 12);
+          break;
+        case 'wholesale_dispatch':
+          addW('trading_commercial', 32);
+          addW('logistics_delivery', 28);
+          addW('manufacturing_production', 20);
+          addW('agriculture_farming', 18);
+          break;
+      }
     }
   }
 
-  // 4. Primary operational frustration (Step 1)
-  if (inputs.primaryFrustration) {
+  // 4. Operational frustrations (Step 1 — multi-select supported)
+  const frustrations = toUniqueList(inputs.frustrations, inputs.primaryFrustration);
+  if (frustrations.length > 0) {
     signalCount++;
-    switch (inputs.primaryFrustration) {
-      case 'scheduling':
-        addScore('appointment_service', 20);
-        addScore('rental_booking', 18);
-        addScore('education_cohort', 14);
-        addScore('real_estate', 12);
-        break;
-      case 'inventory':
-        addScore('pos_inventory', 20);
-        addScore('manufacturing_production', 20);
-        addScore('trading_commercial', 18);
-        addScore('auto_garage', 16);
-        addScore('agriculture_farming', 14);
-        break;
-      case 'billing_creep':
-        addScore('project_milestone', 22);
-        addScore('freelance_solo', 20);
-        addScore('construction_contractor', 18);
-        addScore('legal_accounting', 16);
-        break;
-      case 'postal_payments':
-        addScore('education_cohort', 18);
-        addScore('real_estate', 18);
-        addScore('logistics_delivery', 16);
-        addScore('membership_session', 14);
-        break;
-      case 'paper_records':
-        addScore('medical_clinic', 24);
-        addScore('legal_accounting', 20);
-        addScore('auto_garage', 14);
-        addScore('education_cohort', 12);
-        break;
-      case 'commercial_invoicing':
-        addScore('trading_commercial', 22);
-        addScore('construction_contractor', 20);
-        addScore('manufacturing_production', 18);
-        addScore('logistics_delivery', 16);
-        addScore('real_estate', 14);
-        break;
+    const w = 1 / Math.sqrt(frustrations.length);
+    const addW = (cat: BusinessCategory, pts: number) => addScore(cat, Math.round(pts * w));
+    for (const fr of frustrations) {
+      switch (fr) {
+        case 'scheduling':
+          addW('appointment_service', 20);
+          addW('rental_booking', 18);
+          addW('education_cohort', 14);
+          addW('real_estate', 12);
+          break;
+        case 'inventory':
+          addW('pos_inventory', 20);
+          addW('manufacturing_production', 20);
+          addW('trading_commercial', 18);
+          addW('auto_garage', 16);
+          addW('agriculture_farming', 14);
+          break;
+        case 'billing_creep':
+          addW('project_milestone', 22);
+          addW('freelance_solo', 20);
+          addW('construction_contractor', 18);
+          addW('legal_accounting', 16);
+          break;
+        case 'postal_payments':
+          addW('education_cohort', 18);
+          addW('real_estate', 18);
+          addW('logistics_delivery', 16);
+          addW('membership_session', 14);
+          break;
+        case 'paper_records':
+          addW('medical_clinic', 24);
+          addW('legal_accounting', 20);
+          addW('auto_garage', 14);
+          addW('education_cohort', 12);
+          break;
+        case 'commercial_invoicing':
+          addW('trading_commercial', 22);
+          addW('construction_contractor', 20);
+          addW('manufacturing_production', 18);
+          addW('logistics_delivery', 16);
+          addW('real_estate', 14);
+          break;
+      }
     }
   }
 
-  // 5. Primary settlement & billing style (Step 5)
-  if (inputs.settlementStyle) {
+  // 5. Settlement & billing styles (Step 5 — multi-select supported)
+  const settlements = toUniqueList(inputs.settlementStyles, inputs.settlementStyle);
+  if (settlements.length > 0) {
     signalCount++;
-    switch (inputs.settlementStyle) {
-      case 'pos_cash':
-        addScore('pos_inventory', 18);
-        addScore('appointment_service', 14);
-        addScore('auto_garage', 12);
-        addScore('agriculture_farming', 10);
-        break;
-      case 'b2b_tva':
-        addScore('trading_commercial', 18);
-        addScore('construction_contractor', 18);
-        addScore('manufacturing_production', 16);
-        addScore('legal_accounting', 16);
-        addScore('logistics_delivery', 14);
-        addScore('project_milestone', 12);
-        break;
-      case 'ccp_postal':
-        addScore('education_cohort', 18);
-        addScore('logistics_delivery', 16);
-        addScore('real_estate', 14);
-        addScore('membership_session', 12);
-        break;
-      case 'recurring_retainer':
-        addScore('membership_session', 18);
-        addScore('rental_booking', 18);
-        addScore('real_estate', 16);
-        addScore('freelance_solo', 14);
-        addScore('education_cohort', 12);
-        break;
+    const w = 1 / Math.sqrt(settlements.length);
+    const addW = (cat: BusinessCategory, pts: number) => addScore(cat, Math.round(pts * w));
+    for (const st of settlements) {
+      switch (st) {
+        case 'pos_cash':
+          addW('pos_inventory', 18);
+          addW('appointment_service', 14);
+          addW('auto_garage', 12);
+          addW('agriculture_farming', 10);
+          break;
+        case 'b2b_tva':
+          addW('trading_commercial', 18);
+          addW('construction_contractor', 18);
+          addW('manufacturing_production', 16);
+          addW('legal_accounting', 16);
+          addW('logistics_delivery', 14);
+          addW('project_milestone', 12);
+          break;
+        case 'ccp_postal':
+          addW('education_cohort', 18);
+          addW('logistics_delivery', 16);
+          addW('real_estate', 14);
+          addW('membership_session', 12);
+          break;
+        case 'recurring_retainer':
+          addW('membership_session', 18);
+          addW('rental_booking', 18);
+          addW('real_estate', 16);
+          addW('freelance_solo', 14);
+          addW('education_cohort', 12);
+          break;
+      }
     }
   }
 
@@ -479,37 +509,42 @@ export function scoreOnboardingVerticalRecommendation(
     }
   }
 
-  // 7. Strategic goal tie-breaker (Step 2)
-  if (inputs.selectedGoalId) {
+  // 7. Strategic goals tie-breaker (Step 2 — multi-select supported)
+  const goals = toUniqueList(inputs.goalIds, inputs.selectedGoalId);
+  if (goals.length > 0) {
     signalCount++;
-    switch (inputs.selectedGoalId) {
-      case 'goal_structure_processes':
-        addScore('manufacturing_production', 10);
-        addScore('construction_contractor', 10);
-        addScore('legal_accounting', 10);
-        addScore('medical_clinic', 8);
-        addScore('project_milestone', 8);
-        break;
-      case 'goal_connect_team':
-        addScore('project_milestone', 10);
-        addScore('logistics_delivery', 10);
-        addScore('construction_contractor', 8);
-        addScore('auto_garage', 8);
-        addScore('real_estate', 8);
-        break;
-      case 'goal_secure_cashflow':
-        addScore('pos_inventory', 10);
-        addScore('trading_commercial', 10);
-        addScore('education_cohort', 8);
-        addScore('rental_booking', 8);
-        addScore('agriculture_farming', 8);
-        break;
-      case 'goal_client_retention':
-        addScore('membership_session', 10);
-        addScore('appointment_service', 10);
-        addScore('freelance_solo', 8);
-        addScore('real_estate', 8);
-        break;
+    const w = 1 / Math.sqrt(goals.length);
+    const addW = (cat: BusinessCategory, pts: number) => addScore(cat, Math.round(pts * w));
+    for (const gId of goals) {
+      switch (gId) {
+        case 'goal_structure_processes':
+          addW('manufacturing_production', 10);
+          addW('construction_contractor', 10);
+          addW('legal_accounting', 10);
+          addW('medical_clinic', 8);
+          addW('project_milestone', 8);
+          break;
+        case 'goal_connect_team':
+          addW('project_milestone', 10);
+          addW('logistics_delivery', 10);
+          addW('construction_contractor', 8);
+          addW('auto_garage', 8);
+          addW('real_estate', 8);
+          break;
+        case 'goal_secure_cashflow':
+          addW('pos_inventory', 10);
+          addW('trading_commercial', 10);
+          addW('education_cohort', 8);
+          addW('rental_booking', 8);
+          addW('agriculture_farming', 8);
+          break;
+        case 'goal_client_retention':
+          addW('membership_session', 10);
+          addW('appointment_service', 10);
+          addW('freelance_solo', 8);
+          addW('real_estate', 8);
+          break;
+      }
     }
   }
 

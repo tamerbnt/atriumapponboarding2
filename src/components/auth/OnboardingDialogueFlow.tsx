@@ -38,6 +38,7 @@ import {
 import { authService } from '../../lib/supabase/services/authService';
 import { validateStaffPassword } from '../../utils/passwordSecurity';
 import { AtriumInteractiveLogo } from './AtriumInteractiveLogo';
+import { OnbSelect } from './OnboardingRowSystem';
 
 export type FrustrationId =
   | 'scheduling'
@@ -80,16 +81,24 @@ export interface OnboardingDialogueFlowProps {
   onPasswordSetupDone: () => void;
   // Step 1..7 Discovery state & handlers
   primaryFrustration: FrustrationId | null;
+  selectedFrustrations?: FrustrationId[];
   onSelectFrustration: (id: FrustrationId) => void;
+  onToggleFrustration?: (id: FrustrationId) => void;
   selectedGoalId: UniversalStrategicGoalId | null;
+  selectedGoalIds?: UniversalStrategicGoalId[];
   onSelectGoal: (id: UniversalStrategicGoalId) => void;
+  onToggleGoal?: (id: UniversalStrategicGoalId) => void;
   onOpenGoalPreview: (id: UniversalStrategicGoalId) => void;
   dailyWorkflow: DailyWorkflowId | null;
+  selectedWorkflows?: DailyWorkflowId[];
   onSelectWorkflow: (id: DailyWorkflowId) => void;
+  onToggleWorkflow?: (id: DailyWorkflowId) => void;
   teamScale: OnboardingTeamScale | null;
   onSelectTeamScale: (id: OnboardingTeamScale) => void;
   settlementStyle: SettlementStyleId | null;
+  selectedSettlements?: SettlementStyleId[];
   onSelectSettlement: (id: SettlementStyleId) => void;
+  onToggleSettlement?: (id: SettlementStyleId) => void;
   catalogSearchQuery: string;
   onChangeCatalogSearchQuery: (q: string) => void;
   topTradeMatches: CatalogBusinessTrade[];
@@ -97,7 +106,9 @@ export interface OnboardingDialogueFlowProps {
   onSelectTrade: (trade: CatalogBusinessTrade) => void;
   referralSources: ReferralSourceItem[];
   referralSource: string | null;
+  selectedReferralSources?: string[];
   onSelectReferral: (id: string) => void;
+  onToggleReferral?: (id: string) => void;
   // Step 8 Category & Details
   orderedCategories: BusinessCategory[];
   categoryTitleFor: (cat: BusinessCategory) => string;
@@ -515,16 +526,24 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
   oauthNeedsPasswordSetup,
   onPasswordSetupDone,
   primaryFrustration,
+  selectedFrustrations,
   onSelectFrustration,
+  onToggleFrustration,
   selectedGoalId,
+  selectedGoalIds,
   onSelectGoal,
+  onToggleGoal,
   onOpenGoalPreview,
   dailyWorkflow,
+  selectedWorkflows,
   onSelectWorkflow,
+  onToggleWorkflow,
   teamScale,
   onSelectTeamScale,
   settlementStyle,
+  selectedSettlements,
   onSelectSettlement,
+  onToggleSettlement,
   catalogSearchQuery,
   onChangeCatalogSearchQuery,
   topTradeMatches,
@@ -532,7 +551,9 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
   onSelectTrade,
   referralSources,
   referralSource,
+  selectedReferralSources,
   onSelectReferral,
+  onToggleReferral,
   orderedCategories,
   categoryTitleFor,
   derivedCategory,
@@ -807,7 +828,7 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
     const getVisibleControls = (section: HTMLElement): HTMLElement[] =>
       Array.from(
         section.querySelectorAll<HTMLElement>(
-          'input:not([type="hidden"]):not(:disabled), select:not(:disabled), button[data-onb-choice="true"]:not(:disabled)'
+          'input:not([type="hidden"]):not(:disabled), select:not(:disabled), button[data-onb-select-trigger="true"]:not(:disabled), button[data-onb-choice="true"]:not(:disabled)'
         )
       ).filter(isElementVisible);
 
@@ -861,7 +882,7 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (
         document.querySelector(
-          '[role="tabpanel"][data-open="true"], [role="dialog"][aria-modal="true"]'
+          '[role="tabpanel"][data-open="true"], [role="dialog"][aria-modal="true"], .onb-select-popover'
         )
       ) {
         return;
@@ -941,6 +962,17 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
       }
 
       if (committing || !activeSection) return;
+
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.altKey) {
+        const actionBtn = activeSection.querySelector<HTMLButtonElement>(
+          'button[data-onb-choice="true"][data-choice-mode="action"]:not(:disabled)'
+        );
+        if (actionBtn) {
+          e.preventDefault();
+          actionBtn.click();
+          return;
+        }
+      }
 
       if (e.key === 'Home' || e.key === 'End') {
         const controls = getVisibleControls(activeSection);
@@ -1336,31 +1368,128 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
     }
   };
 
+  const activeFrustrations: FrustrationId[] =
+    selectedFrustrations && selectedFrustrations.length > 0
+      ? selectedFrustrations
+      : primaryFrustration
+      ? [primaryFrustration]
+      : [];
+  const activeGoalIds: UniversalStrategicGoalId[] =
+    selectedGoalIds && selectedGoalIds.length > 0
+      ? selectedGoalIds
+      : selectedGoalId
+      ? [selectedGoalId]
+      : [];
+  const activeWorkflows: DailyWorkflowId[] =
+    selectedWorkflows && selectedWorkflows.length > 0
+      ? selectedWorkflows
+      : dailyWorkflow
+      ? [dailyWorkflow]
+      : [];
+  const activeSettlements: SettlementStyleId[] =
+    selectedSettlements && selectedSettlements.length > 0
+      ? selectedSettlements
+      : settlementStyle
+      ? [settlementStyle]
+      : [];
+  const activeReferrals: string[] =
+    selectedReferralSources && selectedReferralSources.length > 0
+      ? selectedReferralSources
+      : referralSource
+      ? [referralSource]
+      : [];
+
+  const joinLabels = (labels: string[]): string =>
+    labels.length === 0
+      ? isAr
+        ? 'تم التخطي'
+        : isFr
+        ? 'Passé'
+        : 'Skipped'
+      : labels.join(isAr ? '، ' : ' · ');
+
+  const multiHintText = (count: number, max?: number): string => {
+    if (max && count >= max) {
+      return isAr
+        ? `الحد الأقصى ${max} — ألغِ اختياراً للتعديل`
+        : isFr
+        ? `${max} max — décochez un choix pour modifier`
+        : `Up to ${max} — uncheck one to change`;
+    }
+    if (max) {
+      return isAr
+        ? `يمكنك اختيار حتى ${max} خيارات`
+        : isFr
+        ? `Plusieurs choix possibles · ${max} max`
+        : `Select all that apply · up to ${max}`;
+    }
+    return isAr
+      ? 'يمكنك اختيار أكثر من خيار'
+      : isFr
+      ? 'Plusieurs choix possibles'
+      : 'Select all that apply';
+  };
+
+  const multiContinueLabel = (count: number): string => {
+    if (count === 0) {
+      return isAr ? 'تخطي هذا السؤال ←' : isFr ? 'Passer cette question →' : 'Skip for now →';
+    }
+    if (count === 1) {
+      return isAr ? 'متابعة ←' : isFr ? 'Continuer →' : 'Continue →';
+    }
+    return isAr
+      ? `متابعة بـ ${count} اختيارات ←`
+      : isFr
+      ? `Continuer (${count} sélectionnés) →`
+      : `Continue with ${count} selected →`;
+  };
+
   const lockedAnswerText = (id: DialogueNodeId): string => {
     switch (id) {
       case 'password':
         return isAr ? 'تم إنشاء كلمة المرور' : isFr ? 'Mot de passe configuré' : 'Password set';
       case 'frustration':
-        return frustrationOptions.find((o) => o.id === primaryFrustration)?.label || '';
+        return joinLabels(
+          activeFrustrations
+            .map((fid) => frustrationOptions.find((o) => o.id === fid)?.label || '')
+            .filter(Boolean)
+        );
       case 'goal':
-        return goalOptions.find((o) => o.id === selectedGoalId)?.label || '';
+        return joinLabels(
+          activeGoalIds
+            .map((gid) => goalOptions.find((o) => o.id === gid)?.label || '')
+            .filter(Boolean)
+        );
       case 'workflow':
-        return workflowOptions.find((o) => o.id === dailyWorkflow)?.label || '';
+        return joinLabels(
+          activeWorkflows
+            .map((wid) => workflowOptions.find((o) => o.id === wid)?.label || '')
+            .filter(Boolean)
+        );
       case 'team_scale': {
         const hit = teamOptions.find((o) => o.id === teamScale);
         return hit ? `${hit.tier.label[langKey]} · ${hit.tier.headcountRange[langKey]}` : '';
       }
       case 'settlement':
-        return settlementOptions.find((o) => o.id === settlementStyle)?.label || '';
+        return joinLabels(
+          activeSettlements
+            .map((sid) => settlementOptions.find((o) => o.id === sid)?.label || '')
+            .filter(Boolean)
+        );
       case 'trade':
         if (skippedTrade || !selectedTrade) {
           return isAr ? 'تم التخطي' : isFr ? 'Passé' : 'Skipped';
         }
         return isAr ? selectedTrade.name.ar : isFr ? selectedTrade.name.fr : selectedTrade.name.en;
-      case 'referral': {
-        const hit = referralSources.find((r) => r.id === referralSource);
-        return hit ? (isAr ? hit.labelAr : isFr ? hit.labelFr : hit.labelEn) : '';
-      }
+      case 'referral':
+        return joinLabels(
+          activeReferrals
+            .map((rid) => {
+              const hit = referralSources.find((r) => r.id === rid);
+              return hit ? (isAr ? hit.labelAr : isFr ? hit.labelFr : hit.labelEn) : '';
+            })
+            .filter(Boolean)
+        );
       case 'category':
         return categoryTitleFor(manualCategoryOverride || activeCategory);
       case 'tailor': {
@@ -1409,21 +1538,21 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
   const lockedAckText = (id: DialogueNodeId): string | undefined => {
     switch (id) {
       case 'frustration':
-        if (primaryFrustration === 'postal_payments') {
+        if (activeFrustrations.includes('postal_payments')) {
           return isAr
             ? 'حسناً — سنُبرز متابعة حوالات CCP أولاً.'
             : isFr
             ? 'Noté — nous mettrons le suivi CCP en avant.'
             : 'Noted — we’ll put CCP tracking up front.';
         }
-        if (primaryFrustration === 'inventory') {
+        if (activeFrustrations.includes('inventory')) {
           return isAr
             ? 'مفهوم — سنفعّل تنبيهات المخزون منذ اليوم الأول.'
             : isFr
             ? 'Compris — alertes de stock actives dès le départ.'
             : 'Got it — low-stock alerts ready from day one.';
         }
-        if (primaryFrustration === 'scheduling') {
+        if (activeFrustrations.includes('scheduling')) {
           return isAr
             ? 'تم — سنركّز على تنظيم المواعيد والتذكير.'
             : isFr
@@ -1798,59 +1927,117 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
                       </form>
                     )}
 
-                    {nodeId === 'frustration' &&
-                      frustrationOptions.map((opt) => (
-                        <TextChoice
-                          key={opt.id}
-                          label={opt.label}
-                          selected={primaryFrustration === opt.id}
-                          dimmed={isNodeCommitting && committing?.choiceKey !== opt.id}
-                          onClick={() => {
-                            onSelectFrustration(opt.id);
-                            advanceAfter('frustration', 240, opt.id);
-                          }}
-                        />
-                      ))}
-
-                    {nodeId === 'goal' &&
-                      goalOptions.map((opt) => (
-                        <TextChoice
-                          key={opt.id}
-                          label={opt.label}
-                          selected={selectedGoalId === opt.id}
-                          dimmed={isNodeCommitting && committing?.choiceKey !== opt.id}
-                          onClick={() => {
-                            onSelectGoal(opt.id);
-                            advanceAfter('goal', 240, opt.id);
-                          }}
-                          secondaryAction={
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onOpenGoalPreview(opt.id);
+                    {nodeId === 'frustration' && (
+                      <>
+                        <p className="text-[12.5px] leading-[18px] text-[#9A948E] pb-0.5">
+                          {multiHintText(activeFrustrations.length, 3)}
+                        </p>
+                        {frustrationOptions.map((opt) => {
+                          const isChecked = activeFrustrations.includes(opt.id);
+                          const atCap = activeFrustrations.length >= 3 && !isChecked;
+                          return (
+                            <TextChoice
+                              key={opt.id}
+                              mode="multi"
+                              label={opt.label}
+                              selected={isChecked}
+                              dimmed={atCap}
+                              onClick={() => {
+                                if (onToggleFrustration) onToggleFrustration(opt.id);
+                                else onSelectFrustration(opt.id);
                               }}
-                              className="bg-transparent border-0 p-0 shadow-none cursor-pointer text-[13.5px] text-[#9A948E] hover:text-[#14110F] transition-colors whitespace-nowrap"
-                            >
-                              {isAr ? 'معاينة' : isFr ? 'aperçu' : 'preview'}
-                            </button>
-                          }
-                        />
-                      ))}
+                            />
+                          );
+                        })}
+                        <div className="pt-2">
+                          <TextChoice
+                            mode="action"
+                            subtle={activeFrustrations.length === 0}
+                            selected={activeFrustrations.length > 0}
+                            label={multiContinueLabel(activeFrustrations.length)}
+                            onClick={() => advanceAfter('frustration', 140)}
+                          />
+                        </div>
+                      </>
+                    )}
 
-                    {nodeId === 'workflow' &&
-                      workflowOptions.map((opt) => (
-                        <TextChoice
-                          key={opt.id}
-                          label={opt.label}
-                          selected={dailyWorkflow === opt.id}
-                          dimmed={isNodeCommitting && committing?.choiceKey !== opt.id}
-                          onClick={() => {
-                            onSelectWorkflow(opt.id);
-                            advanceAfter('workflow', 240, opt.id);
-                          }}
-                        />
-                      ))}
+                    {nodeId === 'goal' && (
+                      <>
+                        <p className="text-[12.5px] leading-[18px] text-[#9A948E] pb-0.5">
+                          {multiHintText(activeGoalIds.length, 3)}
+                        </p>
+                        {goalOptions.map((opt) => {
+                          const isChecked = activeGoalIds.includes(opt.id);
+                          const atCap = activeGoalIds.length >= 3 && !isChecked;
+                          return (
+                            <TextChoice
+                              key={opt.id}
+                              mode="multi"
+                              label={opt.label}
+                              selected={isChecked}
+                              dimmed={atCap}
+                              onClick={() => {
+                                if (onToggleGoal) onToggleGoal(opt.id);
+                                else onSelectGoal(opt.id);
+                              }}
+                              secondaryAction={
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onOpenGoalPreview(opt.id);
+                                  }}
+                                  className="bg-transparent border-0 p-0 shadow-none cursor-pointer text-[13.5px] text-[#9A948E] hover:text-[#14110F] transition-colors whitespace-nowrap"
+                                >
+                                  {isAr ? 'معاينة' : isFr ? 'aperçu' : 'preview'}
+                                </button>
+                              }
+                            />
+                          );
+                        })}
+                        <div className="pt-2">
+                          <TextChoice
+                            mode="action"
+                            subtle={activeGoalIds.length === 0}
+                            selected={activeGoalIds.length > 0}
+                            label={multiContinueLabel(activeGoalIds.length)}
+                            onClick={() => advanceAfter('goal', 140)}
+                          />
+                        </div>
+                      </>
+                    )}
+
+                    {nodeId === 'workflow' && (
+                      <>
+                        <p className="text-[12.5px] leading-[18px] text-[#9A948E] pb-0.5">
+                          {multiHintText(activeWorkflows.length)}
+                        </p>
+                        {workflowOptions.map((opt) => {
+                          const isChecked = activeWorkflows.includes(opt.id);
+                          return (
+                            <TextChoice
+                              key={opt.id}
+                              mode="multi"
+                              label={opt.label}
+                              selected={isChecked}
+                              onClick={() => {
+                                if (onToggleWorkflow) onToggleWorkflow(opt.id);
+                                else onSelectWorkflow(opt.id);
+                              }}
+                            />
+                          );
+                        })}
+                        <div className="pt-2">
+                          <TextChoice
+                            mode="action"
+                            subtle={activeWorkflows.length === 0}
+                            selected={activeWorkflows.length > 0}
+                            label={multiContinueLabel(activeWorkflows.length)}
+                            onClick={() => advanceAfter('workflow', 140)}
+                          />
+                        </div>
+                      </>
+                    )}
 
                     {nodeId === 'team_scale' &&
                       teamOptions.map(({ id, tier }) => (
@@ -1868,19 +2055,37 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
                         />
                       ))}
 
-                    {nodeId === 'settlement' &&
-                      settlementOptions.map((opt) => (
-                        <TextChoice
-                          key={opt.id}
-                          label={opt.label}
-                          selected={settlementStyle === opt.id}
-                          dimmed={isNodeCommitting && committing?.choiceKey !== opt.id}
-                          onClick={() => {
-                            onSelectSettlement(opt.id);
-                            advanceAfter('settlement', 240, opt.id);
-                          }}
-                        />
-                      ))}
+                    {nodeId === 'settlement' && (
+                      <>
+                        <p className="text-[12.5px] leading-[18px] text-[#9A948E] pb-0.5">
+                          {multiHintText(activeSettlements.length)}
+                        </p>
+                        {settlementOptions.map((opt) => {
+                          const isChecked = activeSettlements.includes(opt.id);
+                          return (
+                            <TextChoice
+                              key={opt.id}
+                              mode="multi"
+                              label={opt.label}
+                              selected={isChecked}
+                              onClick={() => {
+                                if (onToggleSettlement) onToggleSettlement(opt.id);
+                                else onSelectSettlement(opt.id);
+                              }}
+                            />
+                          );
+                        })}
+                        <div className="pt-2">
+                          <TextChoice
+                            mode="action"
+                            subtle={activeSettlements.length === 0}
+                            selected={activeSettlements.length > 0}
+                            label={multiContinueLabel(activeSettlements.length)}
+                            onClick={() => advanceAfter('settlement', 140)}
+                          />
+                        </div>
+                      </>
+                    )}
 
                     {nodeId === 'trade' && (
                       <div className="flex flex-col gap-3 pt-1 max-w-[460px]">
@@ -1990,20 +2195,37 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
                     )}
 
                     {nodeId === 'referral' && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-0.5 pt-1">
-                        {referralSources.map((src) => (
+                      <>
+                        <p className="text-[12.5px] leading-[18px] text-[#9A948E] pb-0.5">
+                          {multiHintText(activeReferrals.length)}
+                        </p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-0.5 pt-1">
+                          {referralSources.map((src) => {
+                            const isChecked = activeReferrals.includes(src.id);
+                            return (
+                              <TextChoice
+                                key={src.id}
+                                mode="multi"
+                                label={isAr ? src.labelAr : isFr ? src.labelFr : src.labelEn}
+                                selected={isChecked}
+                                onClick={() => {
+                                  if (onToggleReferral) onToggleReferral(src.id);
+                                  else onSelectReferral(src.id);
+                                }}
+                              />
+                            );
+                          })}
+                        </div>
+                        <div className="pt-2">
                           <TextChoice
-                            key={src.id}
-                            label={isAr ? src.labelAr : isFr ? src.labelFr : src.labelEn}
-                            selected={referralSource === src.id}
-                            dimmed={isNodeCommitting && committing?.choiceKey !== src.id}
-                            onClick={() => {
-                              onSelectReferral(src.id);
-                              advanceAfter('referral', 240, src.id);
-                            }}
+                            mode="action"
+                            subtle={activeReferrals.length === 0}
+                            selected={activeReferrals.length > 0}
+                            label={multiContinueLabel(activeReferrals.length)}
+                            onClick={() => advanceAfter('referral', 140)}
                           />
-                        ))}
-                      </div>
+                        </div>
+                      </>
                     )}
 
                     {nodeId === 'category' && (
@@ -2458,18 +2680,30 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
                           }
                           className="w-full bg-transparent border-0 border-b border-[#14110F]/25 focus:border-[#14110F] focus:shadow-[0_1px_0_0_#14110F] py-2 text-[16px] text-[#14110F] placeholder:text-[#9A948E] outline-none transition-[border-color,box-shadow] duration-150"
                         />
-                        <select
+                        <OnbSelect
+                          id="onb-dialogue-wilaya"
+                          name="wilayaCode"
+                          variant="underline"
                           value={wilayaCode}
-                          onChange={(e) => onChangeWilayaCode(e.target.value)}
-                          aria-label={isAr ? 'الولاية' : isFr ? 'Wilaya' : 'Wilaya'}
-                          className="w-full bg-transparent border-0 border-b border-[#14110F]/25 focus:border-[#14110F] focus:shadow-[0_1px_0_0_#14110F] py-2 text-[16px] text-[#14110F] outline-none transition-[border-color,box-shadow] duration-150 cursor-pointer"
-                        >
-                          {wilayaOptions.map((w) => (
-                            <option key={w.value} value={w.value}>
-                              {w.label}
-                            </option>
-                          ))}
-                        </select>
+                          options={wilayaOptions}
+                          onChange={onChangeWilayaCode}
+                          ariaLabel={isAr ? 'الولاية' : isFr ? 'Wilaya' : 'Wilaya'}
+                          placeholder={
+                            isAr ? 'اختر الولاية' : isFr ? 'Choisir une wilaya' : 'Select wilaya'
+                          }
+                          searchPlaceholder={
+                            isAr
+                              ? 'ابحث عن ولاية…'
+                              : isFr
+                              ? 'Rechercher une wilaya…'
+                              : 'Search wilaya…'
+                          }
+                          emptyText={
+                            isAr ? 'لا توجد نتائج' : isFr ? 'Aucun résultat' : 'No matches'
+                          }
+                          dir={isAr ? 'rtl' : 'ltr'}
+                          searchable
+                        />
 
                         {stage9Error && (
                           <p role="alert" className="text-[13.5px] text-[#B83A10]">

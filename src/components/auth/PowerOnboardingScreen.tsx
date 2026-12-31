@@ -1086,17 +1086,43 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     | 'wholesale_dispatch';
   type SettlementStyleId = 'pos_cash' | 'b2b_tva' | 'ccp_postal' | 'recurring_retainer';
 
-  // Step 1..7 Discovery State (unselected initially)
+  // Step 1..7 Discovery State (unselected initially; single fields mirror arr[0] for backward compatibility)
   const [primaryFrustration, setPrimaryFrustration] = useState<FrustrationId | null>(null);
+  const [selectedFrustrations, setSelectedFrustrations] = useState<FrustrationId[]>([]);
   const [selectedGoalId, setSelectedGoalId] = useState<UniversalStrategicGoalId | null>(null);
+  const [selectedGoalIds, setSelectedGoalIds] = useState<UniversalStrategicGoalId[]>([]);
   const [activeGoalModalId, setActiveGoalModalId] = useState<UniversalStrategicGoalId | null>(null);
   const [dailyWorkflow, setDailyWorkflow] = useState<DailyWorkflowId | null>(null);
+  const [selectedWorkflows, setSelectedWorkflows] = useState<DailyWorkflowId[]>([]);
   const [teamScale, setTeamScale] = useState<OnboardingTeamScale | null>(null);
   const [settlementStyle, setSettlementStyle] = useState<SettlementStyleId | null>(null);
+  const [selectedSettlements, setSelectedSettlements] = useState<SettlementStyleId[]>([]);
   const [selectedTradeId, setSelectedTradeId] = useState<string | null>(null);
   const [catalogSearchQuery, setCatalogSearchQuery] = useState('');
   const [selectedCatalogCategoryFilter, setSelectedCatalogCategoryFilter] = useState<string>('all');
   const [referralSource, setReferralSource] = useState<string | null>(null);
+  const [selectedReferralSources, setSelectedReferralSources] = useState<string[]>([]);
+
+  const toggleMultiSelection = <T extends string>(
+    current: T[],
+    item: T,
+    setList: React.Dispatch<React.SetStateAction<T[]>>,
+    setPrimary: React.Dispatch<React.SetStateAction<T | null>>,
+    max?: number
+  ) => {
+    const exists = current.includes(item);
+    let next: T[];
+    if (exists) {
+      next = current.filter((x) => x !== item);
+    } else if (max && current.length >= max) {
+      return;
+    } else {
+      next = [...current, item];
+    }
+    setList(next);
+    setPrimary(next[0] ?? null);
+    setFlowStepError(null);
+  };
 
   // Stage 08 State: Category Cards & Illustrated Details Modal
   const [manualCategoryOverride, setManualCategoryOverride] = useState<BusinessCategory | null>(null);
@@ -1190,14 +1216,44 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       if (typeof draft.wilayaCode === 'string' && draft.wilayaCode.trim()) {
         setWilayaCode(draft.wilayaCode);
       }
-      if (draft.primaryFrustration) setPrimaryFrustration(draft.primaryFrustration);
-      if (draft.selectedGoalId) setSelectedGoalId(draft.selectedGoalId);
-      if (draft.dailyWorkflow) setDailyWorkflow(draft.dailyWorkflow);
+      if (Array.isArray(draft.frustrations) && draft.frustrations.length > 0) {
+        setSelectedFrustrations(draft.frustrations);
+        setPrimaryFrustration(draft.frustrations[0]);
+      } else if (draft.primaryFrustration) {
+        setPrimaryFrustration(draft.primaryFrustration);
+        setSelectedFrustrations([draft.primaryFrustration]);
+      }
+      if (Array.isArray(draft.goalIds) && draft.goalIds.length > 0) {
+        setSelectedGoalIds(draft.goalIds);
+        setSelectedGoalId(draft.goalIds[0]);
+      } else if (draft.selectedGoalId) {
+        setSelectedGoalId(draft.selectedGoalId);
+        setSelectedGoalIds([draft.selectedGoalId]);
+      }
+      if (Array.isArray(draft.dailyWorkflows) && draft.dailyWorkflows.length > 0) {
+        setSelectedWorkflows(draft.dailyWorkflows);
+        setDailyWorkflow(draft.dailyWorkflows[0]);
+      } else if (draft.dailyWorkflow) {
+        setDailyWorkflow(draft.dailyWorkflow);
+        setSelectedWorkflows([draft.dailyWorkflow]);
+      }
       if (draft.teamScale) setTeamScale(draft.teamScale);
-      if (draft.settlementStyle) setSettlementStyle(draft.settlementStyle);
+      if (Array.isArray(draft.settlementStyles) && draft.settlementStyles.length > 0) {
+        setSelectedSettlements(draft.settlementStyles);
+        setSettlementStyle(draft.settlementStyles[0]);
+      } else if (draft.settlementStyle) {
+        setSettlementStyle(draft.settlementStyle);
+        setSelectedSettlements([draft.settlementStyle]);
+      }
       if (typeof draft.selectedTradeId === 'string') setSelectedTradeId(draft.selectedTradeId);
       if (typeof draft.catalogSearchQuery === 'string') setCatalogSearchQuery(draft.catalogSearchQuery);
-      if (typeof draft.referralSource === 'string') setReferralSource(draft.referralSource);
+      if (Array.isArray(draft.referralSources) && draft.referralSources.length > 0) {
+        setSelectedReferralSources(draft.referralSources);
+        setReferralSource(draft.referralSources[0]);
+      } else if (typeof draft.referralSource === 'string') {
+        setReferralSource(draft.referralSource);
+        setSelectedReferralSources([draft.referralSource]);
+      }
       if (draft.manualCategoryOverride && CATEGORY_METADATA[draft.manualCategoryOverride as BusinessCategory]) {
         setManualCategoryOverride(draft.manualCategoryOverride as BusinessCategory);
       }
@@ -1555,19 +1611,27 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       scoreOnboardingVerticalRecommendation({
         selectedTradeCategory: selectedTrade?.category ?? null,
         dailyWorkflow,
+        dailyWorkflows: selectedWorkflows,
         primaryFrustration,
+        frustrations: selectedFrustrations,
         selectedGoalId,
+        goalIds: selectedGoalIds,
         teamScale,
         settlementStyle,
+        settlementStyles: selectedSettlements,
         catalogSearchQuery,
       }),
     [
       selectedTrade,
       dailyWorkflow,
+      selectedWorkflows,
       primaryFrustration,
+      selectedFrustrations,
       selectedGoalId,
+      selectedGoalIds,
       teamScale,
       settlementStyle,
+      selectedSettlements,
       catalogSearchQuery,
     ]
   );
@@ -1626,9 +1690,13 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         selectedTradeId,
         teamScale,
         dailyWorkflow,
+        dailyWorkflows: selectedWorkflows,
         settlementStyle,
+        settlementStyles: selectedSettlements,
         primaryFrustration,
+        frustrations: selectedFrustrations,
         selectedGoalId,
+        goalIds: selectedGoalIds,
       }),
     [
       tailorAnswers,
@@ -1636,9 +1704,13 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       selectedTradeId,
       teamScale,
       dailyWorkflow,
+      selectedWorkflows,
       settlementStyle,
+      selectedSettlements,
       primaryFrustration,
+      selectedFrustrations,
       selectedGoalId,
+      selectedGoalIds,
     ]
   );
 
@@ -1648,9 +1720,13 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         selectedTradeId,
         teamScale,
         dailyWorkflow,
+        dailyWorkflows: selectedWorkflows,
         settlementStyle,
+        settlementStyles: selectedSettlements,
         primaryFrustration,
+        frustrations: selectedFrustrations,
         selectedGoalId,
+        goalIds: selectedGoalIds,
       }),
     [
       activeCategory,
@@ -1658,9 +1734,13 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       selectedTradeId,
       teamScale,
       dailyWorkflow,
+      selectedWorkflows,
       settlementStyle,
+      selectedSettlements,
       primaryFrustration,
+      selectedFrustrations,
       selectedGoalId,
+      selectedGoalIds,
     ]
   );
 
@@ -1851,16 +1931,21 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       },
       onboardingContext: {
         primaryFrustration: primaryFrustration ?? undefined,
+        frustrations: selectedFrustrations.length > 0 ? selectedFrustrations : undefined,
         selectedGoalId: selectedGoalId ?? undefined,
+        goalIds: selectedGoalIds.length > 0 ? selectedGoalIds : undefined,
         dailyWorkflow: dailyWorkflow ?? undefined,
+        dailyWorkflows: selectedWorkflows.length > 0 ? selectedWorkflows : undefined,
         teamScale: (teamScale ?? (activeCategory === 'freelance_solo' ? 'solo' : 'small')) as BusinessSize,
         settlementStyle: settlementStyle ?? undefined,
+        settlementStyles: selectedSettlements.length > 0 ? selectedSettlements : undefined,
         selectedTradeId: selectedTradeId ?? undefined,
         catalogSearchQuery: catalogSearchQuery.trim() || undefined,
         recommendedCategory: verticalInference.recommendedCategory,
         recommendationConfidence: verticalInference.confidencePercent,
         skippedDiscovery,
         referralSource: referralSource ?? undefined,
+        referralSources: selectedReferralSources.length > 0 ? selectedReferralSources : undefined,
         wilayaCode,
         language,
         languageMode,
@@ -2056,13 +2141,18 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                       branchAddress: cleanAddress,
                       wilayaCode,
                       primaryFrustration,
+                      frustrations: selectedFrustrations,
                       selectedGoalId,
+                      goalIds: selectedGoalIds,
                       dailyWorkflow,
+                      dailyWorkflows: selectedWorkflows,
                       teamScale,
                       settlementStyle,
+                      settlementStyles: selectedSettlements,
                       selectedTradeId,
                       catalogSearchQuery: catalogSearchQuery.trim() || '',
                       referralSource,
+                      referralSources: selectedReferralSources,
                       manualCategoryOverride,
                       tailorAnswers: effectiveTailorAnswers,
                       planTier: planParams.planTier,
@@ -3123,24 +3213,56 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
           oauthNeedsPasswordSetup={oauthNeedsPasswordSetup}
           onPasswordSetupDone={() => setOauthNeedsPasswordSetup(false)}
           primaryFrustration={primaryFrustration}
+          selectedFrustrations={selectedFrustrations}
           onSelectFrustration={(id) => {
             setPrimaryFrustration(id);
+            setSelectedFrustrations([id]);
             setFlowStepError(null);
           }}
+          onToggleFrustration={(id) =>
+            toggleMultiSelection(
+              selectedFrustrations,
+              id,
+              setSelectedFrustrations,
+              setPrimaryFrustration,
+              3
+            )
+          }
           selectedGoalId={selectedGoalId}
+          selectedGoalIds={selectedGoalIds}
           onSelectGoal={(id) => {
             setSelectedGoalId(id);
+            setSelectedGoalIds([id]);
             setFlowStepError(null);
           }}
+          onToggleGoal={(id) =>
+            toggleMultiSelection(
+              selectedGoalIds,
+              id,
+              setSelectedGoalIds,
+              setSelectedGoalId,
+              3
+            )
+          }
           onOpenGoalPreview={(id) => {
             void loadFeatureBlueprintModal().catch(() => undefined);
             handleOpenGoalModal(id);
           }}
           dailyWorkflow={dailyWorkflow}
+          selectedWorkflows={selectedWorkflows}
           onSelectWorkflow={(id) => {
             setDailyWorkflow(id);
+            setSelectedWorkflows([id]);
             setFlowStepError(null);
           }}
+          onToggleWorkflow={(id) =>
+            toggleMultiSelection(
+              selectedWorkflows,
+              id,
+              setSelectedWorkflows,
+              setDailyWorkflow
+            )
+          }
           teamScale={teamScale}
           onSelectTeamScale={(id) => {
             setTeamScale(id);
@@ -3162,10 +3284,20 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
             setFlowStepError(null);
           }}
           settlementStyle={settlementStyle}
+          selectedSettlements={selectedSettlements}
           onSelectSettlement={(id) => {
             setSettlementStyle(id);
+            setSelectedSettlements([id]);
             setFlowStepError(null);
           }}
+          onToggleSettlement={(id) =>
+            toggleMultiSelection(
+              selectedSettlements,
+              id,
+              setSelectedSettlements,
+              setSettlementStyle
+            )
+          }
           catalogSearchQuery={catalogSearchQuery}
           onChangeCatalogSearchQuery={setCatalogSearchQuery}
           topTradeMatches={topTradeMatches}
@@ -3182,10 +3314,20 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
           }}
           referralSources={REFERRAL_SOURCES}
           referralSource={referralSource}
+          selectedReferralSources={selectedReferralSources}
           onSelectReferral={(id) => {
             setReferralSource(id);
+            setSelectedReferralSources([id]);
             setFlowStepError(null);
           }}
+          onToggleReferral={(id) =>
+            toggleMultiSelection(
+              selectedReferralSources,
+              id,
+              setSelectedReferralSources,
+              setReferralSource
+            )
+          }
           orderedCategories={orderedStep8Categories}
           categoryTitleFor={(cat) =>
             CATEGORY_SECTOR_CONTEXT[cat]?.title[language] || CATEGORY_METADATA[cat].title

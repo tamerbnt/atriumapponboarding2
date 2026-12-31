@@ -40,9 +40,13 @@ export interface TailoringInferenceInputs {
   selectedTradeId?: string | null;
   teamScale?: OnboardingContext['teamScale'] | null;
   dailyWorkflow?: OnboardingContext['dailyWorkflow'] | null;
+  dailyWorkflows?: OnboardingContext['dailyWorkflows'] | null;
   settlementStyle?: OnboardingContext['settlementStyle'] | null;
+  settlementStyles?: OnboardingContext['settlementStyles'] | null;
   primaryFrustration?: OnboardingContext['primaryFrustration'] | null;
+  frustrations?: OnboardingContext['frustrations'] | null;
   selectedGoalId?: string | null;
+  goalIds?: string[] | null;
 }
 
 export interface TailoringQuestionDef {

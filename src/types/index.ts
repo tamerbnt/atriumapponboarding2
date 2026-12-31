@@ -6843,10 +6843,25 @@ export interface OnboardingContext {
     | 'postal_payments'
     | 'paper_records'
     | 'commercial_invoicing';
+  frustrations?: Array<
+    | 'manual_tracking'
+    | 'lost_revenue'
+    | 'staff_coordination'
+    | 'compliance_invoicing'
+    | 'scheduling'
+    | 'inventory'
+    | 'billing_creep'
+    | 'postal_payments'
+    | 'paper_records'
+    | 'commercial_invoicing'
+  >;
   selectedGoalId?: string;
+  goalIds?: string[];
   dailyWorkflow?: 'walkin_pos' | 'appointment_schedule' | 'membership_turnstile' | 'project_deliverables' | 'patient_queue' | 'wholesale_dispatch';
+  dailyWorkflows?: Array<'walkin_pos' | 'appointment_schedule' | 'membership_turnstile' | 'project_deliverables' | 'patient_queue' | 'wholesale_dispatch'>;
   teamScale?: 'solo' | 'small' | 'mid' | 'large';
   settlementStyle?: 'pos_cash' | 'b2b_tva' | 'ccp_postal' | 'recurring_retainer';
+  settlementStyles?: Array<'pos_cash' | 'b2b_tva' | 'ccp_postal' | 'recurring_retainer'>;
   selectedTradeId?: string;
   catalogSearchQuery?: string;
   recommendedCategory?: BusinessCategory;
@@ -6857,6 +6872,7 @@ export interface OnboardingContext {
   themeMode?: AppThemeMode;
   palette?: AppPalette;
   referralSource?: string;
+  referralSources?: string[];
   wilayaCode?: string;
   workspaceTailoring?: {
     version: number;

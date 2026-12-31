@@ -269,6 +269,8 @@ export interface OnbSelectProps {
   searchable?: boolean;
   disabled?: boolean;
   dir?: 'ltr' | 'rtl';
+  variant?: 'row' | 'underline';
+  ariaLabel?: string;
   className?: string;
 }
 
@@ -289,6 +291,8 @@ export const OnbSelect: React.FC<OnbSelectProps> = ({
   searchable,
   disabled = false,
   dir = 'ltr',
+  variant = 'row',
+  ariaLabel,
   className = '',
 }) => {
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -313,12 +317,19 @@ export const OnbSelect: React.FC<OnbSelectProps> = ({
     [options, value]
   );
 
+  const normalizeSearch = (raw: string) =>
+    raw
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+
   const filteredOptions = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = normalizeSearch(query.trim());
     if (!q) return options;
     return options.filter(
       (opt) =>
-        opt.label.toLowerCase().includes(q) || opt.value.toLowerCase().includes(q)
+        normalizeSearch(opt.label).includes(q) ||
+        normalizeSearch(opt.value).includes(q)
     );
   }, [options, query]);
 
@@ -327,7 +338,8 @@ export const OnbSelect: React.FC<OnbSelectProps> = ({
     if (!btn || typeof window === 'undefined') return;
     const rect = btn.getBoundingClientRect();
     const rowRect = btn.closest('.onb-form-row')?.getBoundingClientRect() || rect;
-    const width = Math.min(Math.max(rect.width, 240), Math.min(rowRect.width, window.innerWidth - 24));
+    const targetWidth = variant === 'underline' ? Math.max(rect.width, 260) : Math.max(rect.width, 240);
+    const width = Math.min(targetWidth, Math.min(Math.max(rowRect.width, rect.width), window.innerWidth - 24));
     const spaceBelow = window.innerHeight - rect.bottom - 16;
     const spaceAbove = rect.top - 16;
     const preferTop = spaceBelow < 220 && spaceAbove > spaceBelow;
@@ -412,6 +424,7 @@ export const OnbSelect: React.FC<OnbSelectProps> = ({
     if (!open) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
+        e.stopPropagation();
         setOpen(true);
       }
       return;
@@ -419,13 +432,32 @@ export const OnbSelect: React.FC<OnbSelectProps> = ({
 
     if (e.key === 'Escape') {
       e.preventDefault();
+      e.stopPropagation();
       setOpen(false);
       triggerRef.current?.focus({ preventScroll: true });
       return;
     }
 
+    if (e.key === 'Home') {
+      e.preventDefault();
+      e.stopPropagation();
+      setHighlightedIndex(0);
+      listRef.current?.children[0]?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+
+    if (e.key === 'End') {
+      e.preventDefault();
+      e.stopPropagation();
+      const last = Math.max(0, filteredOptions.length - 1);
+      setHighlightedIndex(last);
+      listRef.current?.children[last]?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+
     if (e.key === 'ArrowDown') {
       e.preventDefault();
+      e.stopPropagation();
       setHighlightedIndex((prev) => {
         const next = Math.min(filteredOptions.length - 1, prev + 1);
         listRef.current?.children[next]?.scrollIntoView({ block: 'nearest' });
@@ -436,6 +468,7 @@ export const OnbSelect: React.FC<OnbSelectProps> = ({
 
     if (e.key === 'ArrowUp') {
       e.preventDefault();
+      e.stopPropagation();
       setHighlightedIndex((prev) => {
         const next = Math.max(0, prev - 1);
         listRef.current?.children[next]?.scrollIntoView({ block: 'nearest' });
@@ -446,10 +479,22 @@ export const OnbSelect: React.FC<OnbSelectProps> = ({
 
     if (e.key === 'Enter') {
       e.preventDefault();
+      e.stopPropagation();
       const target = filteredOptions[highlightedIndex];
       if (target) handleSelect(target.value);
     }
   };
+
+  const triggerClass =
+    variant === 'underline'
+      ? `w-full flex items-center justify-between gap-2 bg-transparent border-0 border-b py-2 text-[16px] leading-[24px] outline-none transition-[border-color,box-shadow] duration-150 cursor-pointer ${
+          open
+            ? 'border-[#14110F] shadow-[0_1px_0_0_#14110F]'
+            : 'border-[#14110F]/25 hover:border-[#14110F]/55 focus:border-[#14110F] focus:shadow-[0_1px_0_0_#14110F]'
+        } ${!selectedOption ? 'text-[#9A948E]' : 'text-[#14110F]'}`
+      : `onb-form-input flex items-center justify-between gap-2 cursor-pointer bg-transparent ${
+          !selectedOption ? 'text-[rgba(110,106,101,0.65)]' : 'text-[var(--onb-ink)]'
+        }`;
 
   return (
     <>
@@ -459,13 +504,14 @@ export const OnbSelect: React.FC<OnbSelectProps> = ({
         id={id}
         type="button"
         disabled={disabled}
+        aria-label={ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={open}
+        data-onb-select-trigger="true"
+        data-variant={variant}
         onClick={() => setOpen((prev) => !prev)}
         onKeyDown={handleKeyDown}
-        className={`onb-form-input flex items-center justify-between gap-2 cursor-pointer bg-transparent ${
-          !selectedOption ? 'text-[rgba(110,106,101,0.65)]' : 'text-[var(--onb-ink)]'
-        } ${className}`}
+        className={`${triggerClass} ${className}`}
       >
         <span className="truncate text-start">
           {selectedOption ? selectedOption.label : placeholder}

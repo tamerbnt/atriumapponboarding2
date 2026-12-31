@@ -1970,7 +1970,7 @@ input:focus-visible + .onb-checkbox {
   transform: none;
 }
 
-.onb-pure-white-shell button:not(.atrium-dock-tile):not([data-onb-choice="true"]):focus-visible {
+.onb-pure-white-shell button:not(.atrium-dock-tile):not([data-onb-choice="true"]):not([data-onb-select-trigger="true"][data-variant="underline"]):focus-visible {
   outline: none !important;
   box-shadow: 0 0 0 3px rgba(20, 17, 15, 0.14) !important;
 }
