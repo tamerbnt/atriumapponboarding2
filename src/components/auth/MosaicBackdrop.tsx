@@ -161,6 +161,24 @@ export interface MosaicBackdropProps {
   clearCenterFog?: boolean;
   /** 'leftEdge' ends naturally with whole uncut rounded tiles facing the form (no clip-path slice) */
   variant?: 'full' | 'leftEdge';
+  /** Trigger column-by-column exit wave from first column to last column */
+  isExiting?: boolean;
+  /** Callback invoked once the final exiting column clears offscreen */
+  onExitComplete?: () => void;
+  /** Gently reveal columns in sequence on mount */
+  enterAnimated?: boolean;
+  /** Keep container background transparent (used when exiting over incoming onboarding steps) */
+  transparentBg?: boolean;
+  /** Detach one representative photo per departing column and arc it smoothly into the onboarding sphere anchor */
+  collectToAnchor?: boolean;
+}
+
+const EXIT_COL_DURATION_MS = 560;
+const EXIT_COL_STAGGER_MS = 72;
+
+export function getMosaicExitTotalMs(variant: 'full' | 'leftEdge' = 'leftEdge'): number {
+  const colCount = variant === 'leftEdge' ? 6 : MOSAIC_COLUMNS.length;
+  return EXIT_COL_DURATION_MS + Math.max(0, colCount - 1) * EXIT_COL_STAGGER_MS + 40;
 }
 
 export const MosaicBackdrop: React.FC<MosaicBackdropProps> = ({
@@ -169,6 +187,11 @@ export const MosaicBackdrop: React.FC<MosaicBackdropProps> = ({
   isDark = false,
   clearCenterFog = false,
   variant = 'full',
+  isExiting = false,
+  onExitComplete,
+  enterAnimated = true,
+  transparentBg = false,
+  collectToAnchor = false,
 }) => {
   const isRtl = language === 'ar';
   const isEdgeVariant = variant === 'leftEdge';
@@ -210,6 +233,19 @@ export const MosaicBackdrop: React.FC<MosaicBackdropProps> = ({
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!isExiting || !onExitComplete) return;
+    const isMotionOff =
+      typeof document !== 'undefined' &&
+      document.documentElement.getAttribute('data-atr-motion') === 'off';
+    const totalMs =
+      isReducedMotion || isMotionOff
+        ? 0
+        : EXIT_COL_DURATION_MS + Math.max(0, activeColumns.length - 1) * EXIT_COL_STAGGER_MS + 40;
+    const timer = window.setTimeout(onExitComplete, totalMs);
+    return () => window.clearTimeout(timer);
+  }, [isExiting, onExitComplete, isReducedMotion, activeColumns.length]);
 
   const tickLens = useCallback(() => {
     const st = lensRef.current;
@@ -287,7 +323,10 @@ export const MosaicBackdrop: React.FC<MosaicBackdropProps> = ({
   return (
     <div
       className="absolute inset-0 overflow-hidden"
-      style={{ backgroundColor: isDark ? '#0D0D0D' : '#FFFFFF' }}
+      style={{
+        backgroundColor: transparentBg ? 'transparent' : isDark ? '#0D0D0D' : '#FFFFFF',
+        perspective: '1200px',
+      }}
     >
       <style>{`
         @keyframes origMosaicUp {
@@ -390,8 +429,32 @@ export const MosaicBackdrop: React.FC<MosaicBackdropProps> = ({
             const extraA = MOSAIC_COLUMNS[(colIdx + 2) % MOSAIC_COLUMNS.length].items[0];
             const extraB = MOSAIC_COLUMNS[(colIdx + 3) % MOSAIC_COLUMNS.length].items[1];
             const cycleItems = isEdgeVariant ? [...col.items, extraA, extraB] : col.items;
+            const orderedColIdx = isRtl ? activeColumns.length - 1 - colIdx : colIdx;
+            const exitDelayMs = orderedColIdx * EXIT_COL_STAGGER_MS;
+            const enterDelayMs = orderedColIdx * 48;
+            const exitY = col.dir === 'up' ? '-118%' : '118%';
+            const enterY = col.dir === 'up' ? '12%' : '-12%';
+            const exitRy = isRtl ? '16deg' : '-16deg';
+            const exitRz = col.dir === 'up' ? '-2.2deg' : '2.2deg';
             return (
-              <div key={colIdx} className={`relative overflow-visible ${col.offsetClass}`}>
+              <div
+                key={colIdx}
+                data-entering={enterAnimated && !isExiting ? 'true' : undefined}
+                data-exiting={isExiting ? 'true' : undefined}
+                className={`orig-mosaic-col-shell relative overflow-visible ${col.offsetClass}`}
+                style={
+                  {
+                    '--mosaic-enter-delay': `${enterDelayMs}ms`,
+                    '--mosaic-enter-y': enterY,
+                    '--mosaic-exit-delay': `${exitDelayMs}ms`,
+                    '--mosaic-exit-dur': `${EXIT_COL_DURATION_MS}ms`,
+                    '--mosaic-exit-x': isRtl ? '6%' : '-6%',
+                    '--mosaic-exit-y': exitY,
+                    '--mosaic-exit-ry': exitRy,
+                    '--mosaic-exit-rz': exitRz,
+                  } as React.CSSProperties
+                }
+              >
                 <div
                   className={`${
                     col.dir === 'up' ? 'orig-mosaic-col-up' : 'orig-mosaic-col-down'
@@ -423,6 +486,76 @@ export const MosaicBackdrop: React.FC<MosaicBackdropProps> = ({
           })}
         </div>
       </div>
+
+      {/* Curved magnetic photo tiles detaching one per departing column and converging into the ceramic sphere */}
+      {isExiting && collectToAnchor && !isReducedMotion && (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden z-20">
+          {activeColumns.map((col, colIdx) => {
+            const orderedColIdx = isRtl ? activeColumns.length - 1 - colIdx : colIdx;
+            const totalCols = activeColumns.length;
+            const normCol = totalCols > 1 ? colIdx / (totalCols - 1) : 0.5;
+            const cat = col.items[colIdx % col.items.length];
+            const meta = CATEGORY_SHOWCASE_META[cat];
+            if (!meta?.imageUrl) return null;
+
+            // Match visual anchor of OnboardingColumnStage (physical left on desktop, top center on mobile)
+            const startXPct = isEdgeVariant
+              ? isRtl
+                ? 58 + normCol * 36
+                : 6 + normCol * 36
+              : 10 + normCol * 80;
+            const startYPct = isEdgeVariant
+              ? [34, 62, 26, 68, 42, 54][colIdx % 6]
+              : [42, 64, 34, 70, 48, 60, 38][colIdx % 7];
+
+            const targetXPct = isEdgeVariant ? 18.5 : 50;
+            const targetYPct = isEdgeVariant ? 46 : 12;
+
+            const dxVw = targetXPct - startXPct;
+            const dyVh = targetYPct - startYPct;
+            const arcY = colIdx % 2 === 0 ? -56 : 44;
+            const arcX = colIdx % 2 === 0 ? -24 : 22;
+            const delayMs = orderedColIdx * EXIT_COL_STAGGER_MS;
+            const durMs = isEdgeVariant ? 620 : 540;
+            const startRot = isEdgeVariant ? (isRtl ? -tiltAngleDeg : tiltAngleDeg) : tiltAngleDeg;
+
+            return (
+              <div
+                key={`collect-${colIdx}-${cat}`}
+                className="atrium-collect-tile absolute overflow-hidden bg-[#1C1B1A] shadow-[0_14px_34px_-12px_rgba(0,0,0,0.34)]"
+                style={
+                  {
+                    left: `${startXPct}vw`,
+                    top: `${startYPct}vh`,
+                    width: isEdgeVariant ? 'clamp(92px, 8.2vw, 136px)' : 'clamp(68px, 18vw, 96px)',
+                    aspectRatio: '4 / 5',
+                    marginLeft: isEdgeVariant ? '-4.1vw' : '-9vw',
+                    marginTop: isEdgeVariant ? '-5vw' : '-11vw',
+                    '--tile-dx': `${dxVw}vw`,
+                    '--tile-dy': `${dyVh}vh`,
+                    '--tile-arc-x': `${arcX}px`,
+                    '--tile-arc-y': `${arcY}px`,
+                    '--tile-start-rot': `${startRot}deg`,
+                    '--tile-mid-rot': `${startRot * 0.35}deg`,
+                    '--tile-delay': `${delayMs}ms`,
+                    '--tile-dur': `${durMs}ms`,
+                  } as React.CSSProperties
+                }
+              >
+                <img
+                  src={meta.imageUrl}
+                  alt=""
+                  draggable={false}
+                  className="w-full h-full object-cover select-none"
+                  style={{
+                    objectPosition: meta.objectPosition || '50% 25%',
+                  }}
+                />
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {!clearCenterFog && (
         <>

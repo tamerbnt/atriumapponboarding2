@@ -2660,7 +2660,7 @@ let globalState: AppState = backfillTraceability((() => {
           posKitchenOrders: Array.isArray(parsed.posKitchenOrders) ? parsed.posKitchenOrders : [],
           posCustomerCreditEntries: Array.isArray(parsed.posCustomerCreditEntries) ? parsed.posCustomerCreditEntries : [],
           posOpticalPrescriptions: Array.isArray(parsed.posOpticalPrescriptions) ? parsed.posOpticalPrescriptions : [],
-          isAuthenticated: Boolean(import.meta.env.DEV && parsed.__localDemo === true),
+          isAuthenticated: Boolean(!isSupabaseConfigured() && parsed.__localDemo === true),
           isOnboardingOpen: false,
           isFastSwitchOpen: false,
           isDesktopUpgradeModalOpen: false,

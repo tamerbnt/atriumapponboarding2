@@ -1,4 +1,12 @@
 import React, { useEffect, useRef } from 'react';
+import type { BusinessCategory } from '../../types/index';
+import {
+  SLIDE_COUNT,
+  SLIDE_STEP_RAD,
+  createPhotoSphereRenderer,
+  getCategorySlotIndex,
+  type PhotoSphereRenderer,
+} from './photoSphereRenderer';
 
 export interface OnboardingColumnStageHandle {
   /** Imperatively sets normalized hovered-card offset (-1..1), or null to return to center (zero React re-renders). */
@@ -32,6 +40,10 @@ export interface OnboardingColumnStageProps {
   transparentBackdrop?: boolean;
   /** Optional imperative handle for zero-rerender hover choreography */
   controlRef?: React.MutableRefObject<OnboardingColumnStageHandle | null>;
+  /** Currently selected business sector — rotates that sector's hero photo smoothly onto the sphere front face */
+  activeCategory?: BusinessCategory | null;
+  /** Smoothly reveal the photographic ceramic band as collected mosaic tiles land during opening launch */
+  photoRevealOnLaunch?: boolean;
   className?: string;
 }
 
@@ -329,37 +341,37 @@ function buildBakedSprites(dpr: number): BakedSprites {
     cCtx.clip();
 
     const bodyGrad = cCtx.createLinearGradient(cx - CAP_RX, 0, cx + CAP_RX, 0);
-    bodyGrad.addColorStop(0.0, '#1D0000');
-    bodyGrad.addColorStop(0.24, '#360000');
-    bodyGrad.addColorStop(0.46, '#5A0000');
-    bodyGrad.addColorStop(0.66, '#8E0600');
-    bodyGrad.addColorStop(0.82, '#C81E04');
-    bodyGrad.addColorStop(0.94, '#DF3E1C');
-    bodyGrad.addColorStop(1.0, '#EA6442');
+    bodyGrad.addColorStop(0.0, '#10100F');
+    bodyGrad.addColorStop(0.24, '#181716');
+    bodyGrad.addColorStop(0.46, '#242220');
+    bodyGrad.addColorStop(0.66, '#353330');
+    bodyGrad.addColorStop(0.82, '#4A4743');
+    bodyGrad.addColorStop(0.94, '#605C56');
+    bodyGrad.addColorStop(1.0, '#78736C');
     cCtx.fillStyle = bodyGrad;
     cCtx.fillRect(cx - CAP_RX, capCy, CAP_RX * 2, colH - capCy);
 
     const creaseGrad = cCtx.createLinearGradient(0, capCy, 0, capCy + 220);
-    creaseGrad.addColorStop(0, 'rgba(18, 0, 0, 0.24)');
-    creaseGrad.addColorStop(0.25, 'rgba(18, 0, 0, 0.05)');
-    creaseGrad.addColorStop(1, 'rgba(18, 0, 0, 0)');
+    creaseGrad.addColorStop(0, 'rgba(0, 0, 0, 0.42)');
+    creaseGrad.addColorStop(0.25, 'rgba(0, 0, 0, 0.14)');
+    creaseGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
     cCtx.fillStyle = creaseGrad;
     cCtx.fillRect(cx - CAP_RX, capCy, CAP_RX * 2, 220);
 
     if (pat) {
       cCtx.globalCompositeOperation = 'overlay';
-      cCtx.globalAlpha = 0.26;
+      cCtx.globalAlpha = 0.22;
       cCtx.fillStyle = pat;
       cCtx.fillRect(cx - CAP_RX, capCy, CAP_RX * 2, colH - capCy);
 
       cCtx.globalCompositeOperation = 'soft-light';
-      cCtx.globalAlpha = 0.32;
+      cCtx.globalAlpha = 0.28;
       cCtx.fillStyle = pat;
       cCtx.fillRect(cx - CAP_RX * 0.1, capCy, CAP_RX * 1.1, colH - capCy);
     }
     cCtx.restore();
 
-    // Cylinder flat top cap
+    // Cylinder flat top cap — satin matte graphite plinth echoing the photo sphere
     cCtx.save();
     cCtx.beginPath();
     cCtx.ellipse(cx, capCy, CAP_RX, CAP_RY, 0, 0, Math.PI * 2);
@@ -373,9 +385,9 @@ function buildBakedSprites(dpr: number): BakedSprites {
       capCy,
       CAP_RX * 1.25
     );
-    capGrad.addColorStop(0.0, '#FF1E00');
-    capGrad.addColorStop(0.5, '#E90000');
-    capGrad.addColorStop(1.0, '#C60000');
+    capGrad.addColorStop(0.0, '#3C3936');
+    capGrad.addColorStop(0.48, '#292725');
+    capGrad.addColorStop(1.0, '#171615');
     cCtx.fillStyle = capGrad;
     cCtx.fillRect(cx - CAP_RX, capCy - CAP_RY, CAP_RX * 2, CAP_RY * 2);
 
@@ -385,6 +397,34 @@ function buildBakedSprites(dpr: number): BakedSprites {
       cCtx.fillStyle = pat;
       cCtx.fillRect(cx - CAP_RX, capCy - CAP_RY, CAP_RX * 2, CAP_RY * 2);
     }
+
+    // Subtle machined landing seat ring right beneath the ball's resting center
+    cCtx.save();
+    cCtx.beginPath();
+    cCtx.ellipse(cx, capCy + 8.5, 68, 24.5, 0, 0, Math.PI * 2);
+    const seatGrad = cCtx.createRadialGradient(cx, capCy + 8.5, 16, cx, capCy + 8.5, 70);
+    seatGrad.addColorStop(0, 'rgba(0, 0, 0, 0.28)');
+    seatGrad.addColorStop(0.75, 'rgba(0, 0, 0, 0.10)');
+    seatGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    cCtx.fillStyle = seatGrad;
+    cCtx.fill();
+    cCtx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+    cCtx.lineWidth = 1.1;
+    cCtx.stroke();
+    cCtx.restore();
+
+    // Subtle hairline top chamfer highlight along the front-right lip catching the key lamp
+    const rimHighlight = cCtx.createLinearGradient(cx - CAP_RX, capCy, cx + CAP_RX, capCy);
+    rimHighlight.addColorStop(0, 'rgba(255, 255, 255, 0.03)');
+    rimHighlight.addColorStop(0.55, 'rgba(255, 255, 255, 0.10)');
+    rimHighlight.addColorStop(0.92, 'rgba(255, 255, 255, 0.26)');
+    rimHighlight.addColorStop(1, 'rgba(255, 255, 255, 0.16)');
+    cCtx.strokeStyle = rimHighlight;
+    cCtx.lineWidth = 2.0;
+    cCtx.beginPath();
+    cCtx.ellipse(cx, capCy, CAP_RX - 0.8, CAP_RY - 0.8, 0, 0, Math.PI, false);
+    cCtx.stroke();
+
     cCtx.restore();
   }
 
@@ -415,38 +455,38 @@ function buildBakedSprites(dpr: number): BakedSprites {
     lgCtx.clip();
 
     const gBodyGrad = lgCtx.createLinearGradient(0, 0, groundW, 0);
-    gBodyGrad.addColorStop(0.0, '#1D0000');
-    gBodyGrad.addColorStop(0.32, '#2B0000');
-    gBodyGrad.addColorStop(0.56, '#480000');
-    gBodyGrad.addColorStop(0.74, '#7A0400');
-    gBodyGrad.addColorStop(0.87, '#BC1803');
-    gBodyGrad.addColorStop(0.95, '#DF3E1C');
-    gBodyGrad.addColorStop(1.0, '#EA6442');
+    gBodyGrad.addColorStop(0.0, '#10100F');
+    gBodyGrad.addColorStop(0.32, '#161514');
+    gBodyGrad.addColorStop(0.56, '#211F1E');
+    gBodyGrad.addColorStop(0.74, '#32302D');
+    gBodyGrad.addColorStop(0.87, '#494541');
+    gBodyGrad.addColorStop(0.95, '#605C56');
+    gBodyGrad.addColorStop(1.0, '#78736C');
     lgCtx.fillStyle = gBodyGrad;
     lgCtx.fillRect(0, groundLipY - 6, groundW, groundH - (groundLipY - 6));
 
     // Shadow crease right under the overhanging deck lip (matches column creaseGrad)
     const gCrease = lgCtx.createLinearGradient(0, groundLipY - 2, 0, groundLipY + 185);
-    gCrease.addColorStop(0, 'rgba(18, 0, 0, 0.30)');
-    gCrease.addColorStop(0.28, 'rgba(18, 0, 0, 0.08)');
-    gCrease.addColorStop(1, 'rgba(18, 0, 0, 0)');
+    gCrease.addColorStop(0, 'rgba(0, 0, 0, 0.44)');
+    gCrease.addColorStop(0.28, 'rgba(0, 0, 0, 0.14)');
+    gCrease.addColorStop(1, 'rgba(0, 0, 0, 0)');
     lgCtx.fillStyle = gCrease;
     lgCtx.fillRect(0, groundLipY - 2, groundW, 185);
 
     if (pat) {
       lgCtx.globalCompositeOperation = 'overlay';
-      lgCtx.globalAlpha = 0.26;
+      lgCtx.globalAlpha = 0.22;
       lgCtx.fillStyle = pat;
       lgCtx.fillRect(0, groundLipY - 6, groundW, groundH - (groundLipY - 6));
 
       lgCtx.globalCompositeOperation = 'soft-light';
-      lgCtx.globalAlpha = 0.30;
+      lgCtx.globalAlpha = 0.28;
       lgCtx.fillStyle = pat;
       lgCtx.fillRect(groundW * 0.52, groundLipY - 6, groundW * 0.48, groundH - (groundLipY - 6));
     }
     lgCtx.restore();
 
-    // Flat vivid vermilion top deck (exact column capGrad palette + right studio highlight + stipple grain)
+    // Flat satin graphite top deck (exact column capGrad palette + crisp neutral bevel highlight + stipple grain)
     lgCtx.save();
     lgCtx.beginPath();
     lgCtx.moveTo(0, 0);
@@ -459,19 +499,19 @@ function buildBakedSprites(dpr: number): BakedSprites {
     lgCtx.clip();
 
     const gCapGrad = lgCtx.createLinearGradient(groundW * 0.35, 0, groundW, groundLipY);
-    gCapGrad.addColorStop(0.0, '#C60000');
-    gCapGrad.addColorStop(0.48, '#E90000');
-    gCapGrad.addColorStop(0.86, '#FF1E00');
-    gCapGrad.addColorStop(1.0, '#FF4724');
+    gCapGrad.addColorStop(0.0, '#171615');
+    gCapGrad.addColorStop(0.48, '#292725');
+    gCapGrad.addColorStop(0.86, '#393633');
+    gCapGrad.addColorStop(1.0, '#4B4743');
     lgCtx.fillStyle = gCapGrad;
     lgCtx.fillRect(0, 0, groundW, groundLipY + 12);
 
-    // Subtle crisp bright specular kiss along the front-right lip catching the key lamp
-    const lipHighlight = lgCtx.createLinearGradient(groundW * 0.65, 0, groundW, 0);
-    lipHighlight.addColorStop(0, 'rgba(255, 196, 170, 0)');
-    lipHighlight.addColorStop(1, 'rgba(255, 196, 170, 0.30)');
+    // Subtle crisp neutral specular kiss along the front-right lip catching the key lamp
+    const lipHighlight = lgCtx.createLinearGradient(groundW * 0.6, 0, groundW, 0);
+    lipHighlight.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    lipHighlight.addColorStop(1, 'rgba(255, 255, 255, 0.22)');
     lgCtx.fillStyle = lipHighlight;
-    lgCtx.fillRect(groundW * 0.65, 0, groundW * 0.35, 5);
+    lgCtx.fillRect(groundW * 0.6, 0, groundW * 0.4, 3);
 
     if (pat) {
       lgCtx.globalCompositeOperation = 'soft-light';
@@ -555,38 +595,37 @@ function buildBakedSprites(dpr: number): BakedSprites {
     const oy = castShadowH / 2;
     const shadowLen = 196;
 
-    // Diffuse ambient bounce skirt
+    // Neutral diffuse ambient skirt
     const skirtRx = shadowLen * 0.62;
     const skirtRy = 56;
     csCtx.save();
     csCtx.translate(ox + shadowLen * 0.42, oy);
     csCtx.scale(1, skirtRy / skirtRx);
     const skirtGrad = csCtx.createRadialGradient(0, 0, skirtRx * 0.08, 0, 0, skirtRx);
-    skirtGrad.addColorStop(0, 'rgba(68, 0, 0, 0.34)');
-    skirtGrad.addColorStop(0.55, 'rgba(115, 0, 0, 0.16)');
-    skirtGrad.addColorStop(1, 'rgba(180, 0, 0, 0)');
+    skirtGrad.addColorStop(0, 'rgba(0, 0, 0, 0.40)');
+    skirtGrad.addColorStop(0.55, 'rgba(0, 0, 0, 0.20)');
+    skirtGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
     csCtx.fillStyle = skirtGrad;
     csCtx.beginPath();
     csCtx.arc(0, 0, skirtRx, 0, Math.PI * 2);
     csCtx.fill();
     csCtx.restore();
 
-    // 6 stepped softbox penumbra slices baked once
+    // 6 stepped neutral softbox penumbra slices baked once
     const SLICES = 6;
     for (let i = 0; i < SLICES; i++) {
       const t = i / (SLICES - 1);
       const sliceX = ox + (4 + t * (shadowLen * 0.78)) - (i === 0 ? 4 : 0);
       const alongR = 30 + t * 38;
       const perpR = 34 + t * 24;
-      const sliceAlpha = 0.48 * Math.pow(1 - t * 0.8, 1.35) * (i === 0 ? 1.15 : 1);
-      const rDark = Math.round(28 + t * 44);
+      const sliceAlpha = 0.50 * Math.pow(1 - t * 0.8, 1.35) * (i === 0 ? 1.15 : 1);
       csCtx.save();
       csCtx.translate(sliceX, oy);
       csCtx.scale(1, perpR / alongR);
       const sGrad = csCtx.createRadialGradient(0, 0, alongR * 0.06, 0, 0, alongR);
-      sGrad.addColorStop(0, `rgba(${rDark}, 0, 0, ${Math.min(0.86, sliceAlpha).toFixed(3)})`);
-      sGrad.addColorStop(0.46, `rgba(${Math.min(115, rDark + 22)}, 0, 0, ${(sliceAlpha * 0.62).toFixed(3)})`);
-      sGrad.addColorStop(1, 'rgba(155, 0, 0, 0)');
+      sGrad.addColorStop(0, `rgba(0, 0, 0, ${Math.min(0.88, sliceAlpha).toFixed(3)})`);
+      sGrad.addColorStop(0.46, `rgba(0, 0, 0, ${(sliceAlpha * 0.62).toFixed(3)})`);
+      sGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
       csCtx.fillStyle = sGrad;
       csCtx.beginPath();
       csCtx.arc(0, 0, alongR, 0, Math.PI * 2);
@@ -594,7 +633,7 @@ function buildBakedSprites(dpr: number): BakedSprites {
       csCtx.restore();
     }
 
-    // Elongated directional core crease tucked behind sphere base
+    // Elongated neutral core crease tucked behind sphere base
     const coreLen = 96;
     const coreRx = coreLen * 0.56;
     const coreRy = 28;
@@ -602,9 +641,9 @@ function buildBakedSprites(dpr: number): BakedSprites {
     csCtx.translate(ox + coreLen * 0.4, oy);
     csCtx.scale(1, coreRy / coreRx);
     const coreGrad = csCtx.createRadialGradient(0, 0, coreLen * 0.05, 0, 0, coreRx);
-    coreGrad.addColorStop(0, 'rgba(26, 0, 0, 0.56)');
-    coreGrad.addColorStop(0.5, 'rgba(54, 0, 0, 0.30)');
-    coreGrad.addColorStop(1, 'rgba(120, 0, 0, 0)');
+    coreGrad.addColorStop(0, 'rgba(0, 0, 0, 0.62)');
+    coreGrad.addColorStop(0.5, 'rgba(0, 0, 0, 0.34)');
+    coreGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
     csCtx.fillStyle = coreGrad;
     csCtx.beginPath();
     csCtx.arc(0, 0, coreRx, 0, Math.PI * 2);
@@ -612,9 +651,9 @@ function buildBakedSprites(dpr: number): BakedSprites {
     csCtx.restore();
   }
 
-  // 7. Bake Contact Ambient Occlusion + Pinpoint Kiss Sprite (replaces 2 per-frame radial gradients)
-  const contactShadowW = 112;
-  const contactShadowH = 44;
+  // 7. Bake Contact Ambient Occlusion + Pinpoint Kiss Sprite (neutral black, zero red)
+  const contactShadowW = 120;
+  const contactShadowH = 46;
   const contactShadow = document.createElement('canvas');
   contactShadow.width = contactShadowW;
   contactShadow.height = contactShadowH;
@@ -623,15 +662,15 @@ function buildBakedSprites(dpr: number): BakedSprites {
     const cx = contactShadowW / 2;
     const cy = contactShadowH / 2;
     // Outer contact AO
-    const cRx = 44;
-    const cRy = 13.5;
+    const cRx = 48;
+    const cRy = 14.5;
     ctCtx.save();
-    ctCtx.translate(cx - 5, cy);
+    ctCtx.translate(cx - 4, cy);
     ctCtx.scale(1, cRy / cRx);
     const ocGrad = ctCtx.createRadialGradient(0, 0, cRx * 0.04, 0, 0, cRx);
-    ocGrad.addColorStop(0, 'rgba(20, 0, 0, 0.88)');
-    ocGrad.addColorStop(0.42, 'rgba(46, 0, 0, 0.60)');
-    ocGrad.addColorStop(1, 'rgba(110, 0, 0, 0)');
+    ocGrad.addColorStop(0, 'rgba(0, 0, 0, 0.92)');
+    ocGrad.addColorStop(0.46, 'rgba(0, 0, 0, 0.62)');
+    ocGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctCtx.fillStyle = ocGrad;
     ctCtx.beginPath();
     ctCtx.arc(0, 0, cRx, 0, Math.PI * 2);
@@ -639,14 +678,14 @@ function buildBakedSprites(dpr: number): BakedSprites {
     ctCtx.restore();
 
     // Tight dark pinpoint kiss beneath exact bottom pole
-    const kRx = 18;
-    const kRy = 5.5;
+    const kRx = 22;
+    const kRy = 6.5;
     ctCtx.save();
-    ctCtx.translate(cx - 2, cy);
+    ctCtx.translate(cx - 1, cy);
     ctCtx.scale(1, kRy / kRx);
     const kGrad = ctCtx.createRadialGradient(0, 0, 1, 0, 0, kRx);
-    kGrad.addColorStop(0, 'rgba(14, 0, 0, 0.68)');
-    kGrad.addColorStop(1, 'rgba(38, 0, 0, 0)');
+    kGrad.addColorStop(0, 'rgba(0, 0, 0, 0.78)');
+    kGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctCtx.fillStyle = kGrad;
     ctCtx.beginPath();
     ctCtx.arc(0, 0, kRx, 0, Math.PI * 2);
@@ -689,10 +728,10 @@ function buildBakedSprites(dpr: number): BakedSprites {
   });
 
   const sphereAo = makeLightSprite((lc, r) => {
-    const g = lc.createRadialGradient(-r * 0.06, r * 1.03, r * 0.02, -r * 0.04, r * 0.96, r * 0.56);
-    g.addColorStop(0, 'rgba(38, 0, 0, 0.46)');
-    g.addColorStop(0.5, 'rgba(54, 0, 0, 0.18)');
-    g.addColorStop(1, 'rgba(54, 0, 0, 0)');
+    const g = lc.createRadialGradient(-r * 0.04, r * 1.02, r * 0.02, -r * 0.02, r * 0.94, r * 0.64);
+    g.addColorStop(0, 'rgba(0, 0, 0, 0.62)');
+    g.addColorStop(0.48, 'rgba(0, 0, 0, 0.24)');
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
     lc.fillStyle = g;
     lc.fillRect(-r, -r, r * 2, r * 2);
   });
@@ -900,9 +939,31 @@ export const OnboardingColumnStage: React.FC<OnboardingColumnStageProps> = React
   isFinalStep = false,
   transparentBackdrop = false,
   controlRef,
+  activeCategory = null,
+  photoRevealOnLaunch = false,
   className = '',
 }) => {
   const startAsAuthIdle = isAuthStage || playLaunchOnMount;
+  const photoModeEnabled = Boolean(photoRevealOnLaunch || activeCategory);
+  const photoRendererRef = useRef<PhotoSphereRenderer | null>(null);
+  const photoMixRef = useRef<number>(photoModeEnabled && !startAsAuthIdle ? 1 : 0);
+  const photoMixTargetRef = useRef<number>(photoModeEnabled && !startAsAuthIdle ? 1 : 0);
+  const photoRingRef = useRef<number[]>([]);
+  const photoRingInitializedRef = useRef(false);
+  const photoSlideIdxRef = useRef<number>(0);
+  const photoWheelAngleRef = useRef<number>(0);
+  const photoWheelTargetRef = useRef<number>(0);
+  const photoWheelVelRef = useRef<number>(0);
+  const photoLastThetaRef = useRef<number>(0);
+  const impactPulseRef = useRef<number>(0);
+  const photoLastCategoryRef = useRef<BusinessCategory | null | undefined>(activeCategory);
+  const photoModeEnabledRef = useRef<boolean>(photoModeEnabled);
+  photoModeEnabledRef.current = photoModeEnabled;
+  if (!photoRingInitializedRef.current) {
+    const first = getCategorySlotIndex(activeCategory);
+    photoRingRef.current = Array.from({ length: SLIDE_COUNT }, (_, i) => (first + i) % 16);
+    photoRingInitializedRef.current = true;
+  }
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
@@ -1258,8 +1319,36 @@ export const OnboardingColumnStage: React.FC<OnboardingColumnStageProps> = React
               ctx.restore();
             }
 
-            // Tight contact AO + dark pinpoint kiss beneath bottom pole while touching the vermilion deck
+            // Compute edge fade before reflection & contact AO so both fade smoothly off the launch lip
             const edgeFade = Math.max(0, Math.min(1, (p.launchTipX + 24 - rBx) / 52));
+
+            // Soft flipped reflection of the stacked photo sphere across the satin launch deck
+            const psGround = photoRendererRef.current;
+            if (photoModeEnabledRef.current && psGround && psGround.isReady() && hf < 110) {
+              const refAlpha = Math.exp(-hf / 68) * 0.20 * edgeFade * p.floorAlpha * p.ballAlpha;
+              if (refAlpha > 0.01) {
+                const refD = BALL_R * 2 * finalScale;
+                ctx.save();
+                ctx.globalAlpha = refAlpha;
+                ctx.beginPath();
+                ctx.ellipse(
+                  ballScreenX,
+                  contactLineY + refD * 0.08,
+                  refD * 0.40,
+                  refD * 0.12,
+                  0,
+                  0,
+                  Math.PI * 2
+                );
+                ctx.clip();
+                ctx.translate(ballScreenX, contactLineY + 2 * finalScale);
+                ctx.scale(1, -0.32);
+                ctx.drawImage(psGround.canvas, -refD * 0.5, -refD, refD, refD);
+                ctx.restore();
+              }
+            }
+
+            // Tight contact AO + dark pinpoint kiss beneath bottom pole while touching the graphite deck
             const contactAlpha = Math.exp(-hf / 20) * edgeFade * p.ballAlpha;
             if (contactAlpha > 0.02) {
               const ctDrawW = sprites.contactShadowW * finalScale;
@@ -1369,17 +1458,46 @@ export const OnboardingColumnStage: React.FC<OnboardingColumnStageProps> = React
             );
             ctx.restore();
 
+            // Satin top-cap mirror reflection of the photo sphere grounding it into the stone pedestal
+            const psCap = photoRendererRef.current;
+            if (photoModeEnabledRef.current && psCap && psCap.isReady() && hAbove < 140) {
+              const capRefAlpha = Math.exp(-hAbove / 72) * 0.22 * proximity * colAlpha * p.ballAlpha;
+              if (capRefAlpha > 0.01) {
+                const refD = BALL_R * 2 * colScale;
+                const refX = sx + dxToBall * colScale;
+                const refY = sy + 9 * colScale;
+                ctx.save();
+                ctx.globalAlpha = Math.min(0.24, capRefAlpha);
+                ctx.beginPath();
+                ctx.ellipse(
+                  refX,
+                  refY + refD * 0.09,
+                  refD * 0.42,
+                  refD * 0.13,
+                  0,
+                  0,
+                  Math.PI * 2
+                );
+                ctx.clip();
+                ctx.translate(refX, refY + 2 * colScale);
+                ctx.scale(1, -0.34);
+                ctx.drawImage(psCap.canvas, -refD * 0.5, -refD, refD, refD);
+                ctx.restore();
+              }
+            }
+
+            const pulseBoost = impactPulseRef.current;
             const contactFade = Math.exp(-hAbove / 20);
-            const contactAlpha = contactFade * proximity * colAlpha;
+            const contactAlpha = Math.min(1, contactFade * proximity * colAlpha * (1 + pulseBoost * 0.32));
             if (contactAlpha > 0.02) {
-              const ctDrawW = sprites.contactShadowW * colScale;
-              const ctDrawH = sprites.contactShadowH * colScale;
+              const ctDrawW = sprites.contactShadowW * colScale * (1 + pulseBoost * 0.22);
+              const ctDrawH = sprites.contactShadowH * colScale * (1 + pulseBoost * 0.18);
               ctx.save();
               ctx.globalAlpha = Math.min(1, contactAlpha);
               ctx.drawImage(
                 sprites.contactShadow,
                 sx + dxToBall * colScale - ctDrawW * 0.5,
-                sy + 9.5 * colScale - ctDrawH * 0.5,
+                sy + 8.5 * colScale - ctDrawH * 0.5,
                 ctDrawW,
                 ctDrawH
               );
@@ -1469,7 +1587,7 @@ export const OnboardingColumnStage: React.FC<OnboardingColumnStageProps> = React
           p.phase === 'outro_hero_hold' ||
           p.phase === 'outro_done';
 
-        const ballVisualScale = finalScale * Math.min(1, p.ballScale);
+        const ballVisualScale = finalScale * Math.min(1.02, p.ballScale);
         let sphereCenterX = anchorScreenX + (rBx - rCamX) * finalScale;
         let sphereCenterY = anchorScreenY + (rBy - rCamY) * finalScale + 10 * finalScale - BALL_R * ballVisualScale;
         let rDraw = BALL_R * ballVisualScale;
@@ -1491,23 +1609,39 @@ export const OnboardingColumnStage: React.FC<OnboardingColumnStageProps> = React
             ctx.beginPath();
             ctx.arc(0, 0, exitR, 0, Math.PI * 2);
             ctx.clip();
-            ctx.drawImage(
-              sprites.ballLit,
-              -spriteDraw * 0.5,
-              -spriteDraw * 0.5,
-              spriteDraw,
-              spriteDraw
-            );
-            ctx.save();
-            ctx.rotate(rTheta);
-            ctx.drawImage(
-              sprites.ballGrain,
-              -spriteDraw * 0.5,
-              -spriteDraw * 0.5,
-              spriteDraw,
-              spriteDraw
-            );
-            ctx.restore();
+            const psExit = photoRendererRef.current;
+            const drewPhotoExit =
+              photoModeEnabledRef.current &&
+              psExit &&
+              psExit.isReady() &&
+              psExit.render({
+                thetaRad: photoWheelAngleRef.current,
+                pitchRad: 0.10,
+                photoMix: 1,
+                ringSlots: photoRingRef.current,
+                sizePx: exitR * 2,
+              });
+            if (drewPhotoExit && psExit) {
+              ctx.drawImage(psExit.canvas, -exitR, -exitR, exitR * 2, exitR * 2);
+            } else {
+              ctx.drawImage(
+                sprites.ballLit,
+                -spriteDraw * 0.5,
+                -spriteDraw * 0.5,
+                spriteDraw,
+                spriteDraw
+              );
+              ctx.save();
+              ctx.rotate(rTheta);
+              ctx.drawImage(
+                sprites.ballGrain,
+                -spriteDraw * 0.5,
+                -spriteDraw * 0.5,
+                spriteDraw,
+                spriteDraw
+              );
+              ctx.restore();
+            }
             ctx.restore();
           }
         } else {
@@ -1515,8 +1649,8 @@ export const OnboardingColumnStage: React.FC<OnboardingColumnStageProps> = React
           const scaleY = isOutroPhase ? rSquashY : 1;
           const scaleX = scaleY !== 1 ? 1 / Math.sqrt(Math.max(0.85, scaleY)) : 1;
 
-          // Velocity-coupled ember wake strictly for opening left-edge launch
-          if (!isOutroPhase && p.wakeAlpha > 0.015) {
+          // Velocity-coupled ember wake strictly for non-photo fallback mode
+          if (!photoModeEnabledRef.current && !isOutroPhase && p.wakeAlpha > 0.015) {
             const speed = Math.hypot(p.vx, p.vy);
             if (speed > 40) {
               const moveAngle = Math.atan2(p.vy, p.vx);
@@ -1546,27 +1680,53 @@ export const OnboardingColumnStage: React.FC<OnboardingColumnStageProps> = React
           ctx.arc(0, 0, rDraw, 0, Math.PI * 2);
           ctx.clip();
 
-          // Pure authentic vermilion ceramic sphere throughout fall & poise
-          ctx.drawImage(
-            sprites.ballLit,
-            -drawBallSize * 0.5,
-            -drawBallSize * 0.5,
-            drawBallSize,
-            drawBallSize
-          );
-
-          ctx.save();
-          ctx.rotate(rTheta);
-          ctx.drawImage(sprites.ballGrain, -drawBallSize * 0.5, -drawBallSize * 0.5, drawBallSize, drawBallSize);
-          ctx.restore();
+          // Full-sphere stacked photo material (zero orange underneath or on top)
+          const psMain = photoRendererRef.current;
+          const pitchBias = clamp01(p.phase === 'launch_fall' || p.phase === 'freefall' ? 0.16 : 0.10);
+          const drewPhotoMain =
+            photoModeEnabledRef.current &&
+            psMain &&
+            psMain.isReady() &&
+            psMain.render({
+              thetaRad: photoWheelAngleRef.current,
+              pitchRad: pitchBias,
+              photoMix: Math.max(0.001, photoMixRef.current),
+              ringSlots: photoRingRef.current,
+              sizePx: rDraw * 2,
+            });
 
           const surfaceY = columnWorldCenter(p.toStep).y;
           const hAboveSurf = isCushionActive ? Math.max(0, Math.max(surfaceY - rBy, rCushionMix * 220)) : Math.max(0, surfaceY - rBy);
-          drawSphereDynamicLighting(0, 0, rDraw, hAboveSurf, 1, sphereCenterX);
 
-          if (isCushionActive) {
-            const bounceMix = p.phase === 'outro_settle' ? 1 : smoothstep(clamp01(rCushionMix * 1.15));
-            drawAmbientReturnBounce(0, 0, rDraw, bounceMix);
+          if (drewPhotoMain && psMain) {
+            ctx.drawImage(psMain.canvas, -rDraw, -rDraw, rDraw * 2, rDraw * 2);
+            // Only keep neutral dark contact ambient occlusion where the photo sphere rests on the column
+            const contactProximity = Math.exp(-hAboveSurf / 28);
+            if (contactProximity > 0.04) {
+              ctx.save();
+              ctx.globalAlpha *= Math.min(0.65, contactProximity * 0.72);
+              ctx.drawImage(sprites.sphereAo, -rDraw, -rDraw, rDraw * 2, rDraw * 2);
+              ctx.restore();
+            }
+          } else {
+            ctx.drawImage(
+              sprites.ballLit,
+              -drawBallSize * 0.5,
+              -drawBallSize * 0.5,
+              drawBallSize,
+              drawBallSize
+            );
+            ctx.save();
+            ctx.rotate(rTheta);
+            ctx.drawImage(sprites.ballGrain, -drawBallSize * 0.5, -drawBallSize * 0.5, drawBallSize, drawBallSize);
+            ctx.restore();
+
+            drawSphereDynamicLighting(0, 0, rDraw, hAboveSurf, 1, sphereCenterX);
+
+            if (isCushionActive) {
+              const bounceMix = p.phase === 'outro_settle' ? 1 : smoothstep(clamp01(rCushionMix * 1.15));
+              drawAmbientReturnBounce(0, 0, rDraw, bounceMix);
+            }
           }
 
           ctx.restore();
@@ -1648,6 +1808,75 @@ export const OnboardingColumnStage: React.FC<OnboardingColumnStageProps> = React
     };
   }, []);
 
+  // Create and dispose zero-dependency WebGL photographic ceramic sphere renderer
+  useEffect(() => {
+    if (!photoModeEnabled) return;
+    const renderer = createPhotoSphereRenderer(compact ? 176 : 248);
+    photoRendererRef.current = renderer;
+    // Schedule subtle redraws as the 16 bundled WebP photos finish decoding into the atlas
+    let retries = 0;
+    const checkTimer = window.setInterval(() => {
+      retries += 1;
+      if (renderer?.isReady() && mountedRef.current) {
+        drawFrameRef.current();
+      }
+      if (retries >= 16 || !mountedRef.current) {
+        window.clearInterval(checkTimer);
+      }
+    }, 140);
+
+    return () => {
+      window.clearInterval(checkTimer);
+      renderer?.dispose();
+      if (photoRendererRef.current === renderer) {
+        photoRendererRef.current = null;
+      }
+    };
+  }, [compact, photoModeEnabled]);
+
+  // Rotate the equatorial ceramic drum smoothly when the user picks a different business sector
+  useEffect(() => {
+    if (!photoModeEnabled) return;
+    if (photoLastCategoryRef.current === activeCategory) return;
+    photoLastCategoryRef.current = activeCategory;
+
+    const targetSlot = getCategorySlotIndex(activeCategory);
+    const ring = photoRingRef.current;
+    const curSlide = photoSlideIdxRef.current;
+
+    const existingIdx = ring.indexOf(targetSlot);
+    let stepDelta = 0;
+    let nextSlide = curSlide;
+
+    if (existingIdx !== -1) {
+      let diff = existingIdx - curSlide;
+      if (diff > SLIDE_COUNT / 2) diff -= SLIDE_COUNT;
+      if (diff < -SLIDE_COUNT / 2) diff += SLIDE_COUNT;
+      stepDelta = diff;
+      nextSlide = existingIdx;
+    } else {
+      // Place incoming photo in the adjacent slide just off-axis so it rolls smoothly into center stage
+      nextSlide = (curSlide + 1) % SLIDE_COUNT;
+      ring[nextSlide] = targetSlot;
+      stepDelta = 1;
+    }
+
+    photoSlideIdxRef.current = nextSlide;
+    photoWheelTargetRef.current += stepDelta * SLIDE_STEP_RAD;
+
+    const motionOff =
+      typeof document !== 'undefined' &&
+      document.documentElement.getAttribute('data-atr-motion') === 'off';
+    if (prefersReducedMotion() || motionOff) {
+      photoWheelAngleRef.current = photoWheelTargetRef.current;
+      photoWheelVelRef.current = 0;
+      drawFrameRef.current();
+      return;
+    }
+
+    startLoopRef.current();
+  }, [activeCategory, photoModeEnabled]);
+
   const stepPhysics = (dt: number) => {
     const p = physRef.current;
     // Snapshot state prior to stepping for smooth fixed-timestep render interpolation
@@ -1675,6 +1904,8 @@ export const OnboardingColumnStage: React.FC<OnboardingColumnStageProps> = React
       p.plumeEnergy = 1;
       p.plumeEnergyV = 0;
       p.plumeOffsetX = 0;
+      photoMixRef.current = 0;
+      photoMixTargetRef.current = 0;
       p.plumeOffsetY = 0;
       p.plumeVx = 0;
       p.plumeVy = 0;
@@ -1798,6 +2029,7 @@ export const OnboardingColumnStage: React.FC<OnboardingColumnStageProps> = React
         p.rollDir = rollDir;
         p.vx = rollDir * entrySpeed;
         p.arrestDecel = (entrySpeed * entrySpeed) / (2 * dist);
+        impactPulseRef.current = 1;
         p.phase = 'roll_arrest';
       }
     } else if (p.phase === 'roll_off') {
@@ -1871,6 +2103,7 @@ export const OnboardingColumnStage: React.FC<OnboardingColumnStageProps> = React
         p.vx = rollDir * entrySpeed;
         // Exact constant Coulomb deceleration a = v² / (2d) -> monotonic calm stop right at targetPos.x
         p.arrestDecel = (entrySpeed * entrySpeed) / (2 * dist);
+        impactPulseRef.current = 1;
         p.phase = 'roll_arrest';
       }
     } else if (p.phase === 'roll_arrest') {
@@ -2075,6 +2308,70 @@ export const OnboardingColumnStage: React.FC<OnboardingColumnStageProps> = React
       p.outroColExitT = 1;
     }
 
+    // --- 1b. Photographic Ceramic Band Mix & Rolling Drum Sync ---
+    if (photoModeEnabledRef.current) {
+      const motionOff =
+        typeof document !== 'undefined' &&
+        document.documentElement.getAttribute('data-atr-motion') === 'off';
+      const noAnim = prefersReducedMotion() || motionOff;
+
+      // Decay touchdown contact-shadow weight pulse smoothly
+      if (impactPulseRef.current > 0.004) {
+        impactPulseRef.current *= Math.max(0, 1 - dt * 6.8);
+      } else {
+        impactPulseRef.current = 0;
+      }
+
+      // Pure stacked photography throughout the entire lifecycle (zero orange transition flash)
+      photoMixTargetRef.current = 1;
+      photoMixRef.current = 1;
+      if (p.phase === 'launch_roll') {
+        // Subtle tactile micro-recoil pulse as detached mosaic tiles stack onto the sphere
+        p.ballScale = 1 + Math.sin(clamp01(p.launchSec / 0.56) * Math.PI) * 0.015;
+      } else if (p.phase === 'launch_tip' || p.phase === 'launch_fall') {
+        p.ballScale += (1 - p.ballScale) * Math.min(1, dt * 12);
+      }
+
+      const dTheta = p.theta - photoLastThetaRef.current;
+      photoLastThetaRef.current = p.theta;
+
+      const isRolling =
+        p.phase === 'launch_roll' ||
+        p.phase === 'launch_tip' ||
+        p.phase === 'launch_fall' ||
+        p.phase === 'roll_off' ||
+        p.phase === 'tipping' ||
+        p.phase === 'freefall' ||
+        p.phase === 'roll_arrest' ||
+        p.phase === 'outro_roll' ||
+        p.phase === 'outro_tip' ||
+        p.phase === 'outro_fall';
+
+      if (isRolling) {
+        // Lock photographic band directly to the sphere's real rolling physics while in motion
+        photoWheelAngleRef.current += dTheta;
+        photoWheelVelRef.current = dTheta / Math.max(0.0001, dt);
+        // Re-anchor nearest equivalent full turn so resting spring settles straight onto active slide
+        const desiredBase = photoSlideIdxRef.current * SLIDE_STEP_RAD;
+        const turns = Math.round((photoWheelAngleRef.current - desiredBase) / (Math.PI * 2));
+        photoWheelTargetRef.current = desiredBase + turns * Math.PI * 2;
+      } else if (noAnim) {
+        photoWheelAngleRef.current = photoWheelTargetRef.current;
+        photoWheelVelRef.current = 0;
+      } else {
+        // Critically-damped ceramic wheel spring settling cleanly onto selected category slide + subtle hover lean
+        const hoverLeanRad = (p.leanX / BALL_R) * 0.34;
+        const goal = photoWheelTargetRef.current + hoverLeanRad;
+        const wOmega = 6.2;
+        const wZeta = 0.96;
+        const wAcc =
+          wOmega * wOmega * (goal - photoWheelAngleRef.current) -
+          2 * wZeta * wOmega * photoWheelVelRef.current;
+        photoWheelVelRef.current += wAcc * dt;
+        photoWheelAngleRef.current += photoWheelVelRef.current * dt;
+      }
+    }
+
     // --- 2. Weighted Fluid-Head Cinema Camera Rig ---
     // Continuous progress-coupled targets so the camera never jerks between physics phases
     const speed = Math.hypot(p.vx, p.vy);
@@ -2232,7 +2529,15 @@ export const OnboardingColumnStage: React.FC<OnboardingColumnStageProps> = React
     const targetPos = columnWorldCenter(p.toStep);
     const restZoom = isFinalStep || p.toStep >= maxStep ? 0.88 : 1.0;
     const restLeanTarget = p.leanHoldSec > 0 ? p.leanTarget : p.hoverTargetX;
+    const hoverLeanRad = (p.leanX / BALL_R) * 0.34;
+    const photoAtRest =
+      !photoModeEnabledRef.current ||
+      (impactPulseRef.current < 0.01 &&
+        Math.abs(photoMixRef.current - photoMixTargetRef.current) < 0.008 &&
+        Math.abs(photoWheelAngleRef.current - (photoWheelTargetRef.current + hoverLeanRad)) < 0.006 &&
+        Math.abs(photoWheelVelRef.current) < 0.02);
     return (
+      photoAtRest &&
       p.authGlowAlpha <= 0.005 &&
       p.plumeEnergy <= 0.005 &&
       p.wakeAlpha <= 0.005 &&

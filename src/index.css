@@ -742,6 +742,213 @@
   }
 }
 
+/* Grille photos auth shell — mosaic runs edge-to-edge past the bottom dock trigger */
+.atrium-photo-grid-shell {
+  --onb-canvas: #FFFFFF;
+  background: #FFFFFF !important;
+}
+.atrium-photo-grid-shell .atrium-dock-stage {
+  padding-bottom: 0 !important;
+}
+.atrium-photo-grid-main {
+  overflow: hidden;
+}
+@media (max-height: 600px) {
+  .atrium-photo-grid-main {
+    overflow-y: auto;
+    justify-content: flex-start;
+    padding-top: 4.5rem;
+    padding-bottom: 4.5rem;
+  }
+}
+.atrium-photo-grid-form {
+  background: transparent;
+}
+@media (max-width: 1023px) {
+  .atrium-photo-grid-form {
+    background: rgba(255, 255, 255, 0.95);
+  }
+}
+
+/* Column-by-column mosaic entrance & exit matching the Atrium website */
+@keyframes atriumMosaicColEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, var(--mosaic-enter-y, 12%), 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes atriumMosaicColExit {
+  0% {
+    opacity: 1;
+    transform: perspective(1200px) translate3d(0, 0, 0) rotateY(0deg) rotateZ(0deg) scale(1);
+  }
+  28% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: perspective(1200px)
+      translate3d(var(--mosaic-exit-x, 0%), var(--mosaic-exit-y, -115%), -90px)
+      rotateY(var(--mosaic-exit-ry, -16deg)) rotateZ(var(--mosaic-exit-rz, -2.5deg)) scale(0.93);
+  }
+}
+
+.orig-mosaic-col-shell {
+  transform-origin: center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.orig-mosaic-col-shell[data-entering='true'] {
+  animation: atriumMosaicColEnter 660ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation-delay: var(--mosaic-enter-delay, 0ms);
+  will-change: transform, opacity;
+}
+
+.orig-mosaic-col-shell[data-exiting='true'] {
+  animation: atriumMosaicColExit var(--mosaic-exit-dur, 560ms) cubic-bezier(0.65, 0, 0.35, 1) forwards;
+  animation-delay: var(--mosaic-exit-delay, 0ms);
+  will-change: transform, opacity;
+}
+
+/* Website-matched word-by-word masked reveal for auth & onboarding headings */
+@keyframes atriumWordRevealUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 108%, 0);
+  }
+  45% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0%, 0);
+  }
+}
+
+.atrium-word-reveal {
+  animation: atriumWordRevealUp var(--atr-mask-dur, 460ms) cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation-delay: var(--atr-mask-delay, 0ms);
+  will-change: transform, opacity;
+}
+
+/* Website-matched step body clip-mask reveal for onboarding steps */
+@keyframes atriumStepBodyReveal {
+  0% {
+    opacity: 0;
+    clip-path: inset(8% 0% 0% 0%);
+    transform: translate3d(0, 14px, 0) scale(0.992);
+  }
+  100% {
+    opacity: 1;
+    clip-path: inset(0% 0% 0% 0%);
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.atrium-step-reveal {
+  animation: atriumStepBodyReveal 500ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation-delay: var(--atr-step-delay, 70ms);
+  will-change: transform, opacity, clip-path;
+}
+
+/* Auth form graceful exit when leaving Grille photos */
+.atrium-auth-form-exit {
+  opacity: 0;
+  transform: translate3d(0, -14px, 0) scale(0.985);
+  transition:
+    opacity 320ms cubic-bezier(0.65, 0, 0.35, 1),
+    transform 360ms cubic-bezier(0.65, 0, 0.35, 1);
+  pointer-events: none;
+}
+
+/* Curved magnetic tile collection pulling one photo per departing column into the ceramic sphere */
+@keyframes atriumTileCollect {
+  0% {
+    opacity: 0;
+    border-radius: 14px;
+    transform: translate3d(0, 0, 0) rotate(var(--tile-start-rot, 12deg)) scale(1);
+  }
+  12% {
+    opacity: 0.96;
+  }
+  52% {
+    opacity: 0.92;
+    border-radius: 28%;
+    transform: translate3d(
+        calc(var(--tile-dx, 0px) * 0.56 + var(--tile-arc-x, 0px)),
+        calc(var(--tile-dy, 0px) * 0.44 + var(--tile-arc-y, -48px)),
+        0
+      )
+      rotate(var(--tile-mid-rot, 4deg)) scale(0.62);
+  }
+  88% {
+    opacity: 0.52;
+    border-radius: 50%;
+  }
+  100% {
+    opacity: 0;
+    border-radius: 50%;
+    transform: translate3d(var(--tile-dx, 0px), var(--tile-dy, 0px), 0) rotate(0deg) scale(0.22);
+  }
+}
+
+.atrium-collect-tile {
+  animation: atriumTileCollect var(--tile-dur, 620ms) cubic-bezier(0.55, 0.04, 0.25, 1) backwards;
+  animation-delay: var(--tile-delay, 0ms);
+  animation-fill-mode: both;
+  will-change: transform, opacity, border-radius;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orig-mosaic-col-shell[data-entering='true'],
+  .orig-mosaic-col-shell[data-exiting='true'],
+  .atrium-word-reveal,
+  .atrium-step-reveal,
+  .atrium-collect-tile {
+    animation: none !important;
+  }
+  .atrium-collect-tile {
+    display: none !important;
+  }
+  .atrium-word-reveal,
+  .atrium-step-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    clip-path: none !important;
+  }
+  .atrium-auth-form-exit {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+html[data-atr-motion='off'] .orig-mosaic-col-shell[data-entering='true'],
+html[data-atr-motion='off'] .orig-mosaic-col-shell[data-exiting='true'],
+html[data-atr-motion='off'] .atrium-word-reveal,
+html[data-atr-motion='off'] .atrium-step-reveal,
+html[data-atr-motion='off'] .atrium-collect-tile {
+  animation: none !important;
+}
+html[data-atr-motion='off'] .atrium-collect-tile {
+  display: none !important;
+}
+html[data-atr-motion='off'] .atrium-word-reveal,
+html[data-atr-motion='off'] .atrium-step-reveal {
+  opacity: 1 !important;
+  transform: none !important;
+  clip-path: none !important;
+}
+html[data-atr-motion='off'] .atrium-auth-form-exit {
+  transition: none !important;
+  transform: none !important;
+}
+
 /* Bare bottom reveal trigger (floats directly on pure white — zero box, zero bar, zero pill) */
 .atrium-dock-trigger {
   opacity: 1;
@@ -784,10 +991,27 @@
   transform: translateX(-3px);
 }
 
+@keyframes atrium-dock-chevron-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
 .atrium-dock-trigger-chevron {
-  transition: transform 0.24s var(--atrium-col-ease);
+  transition:
+    transform 0.24s var(--atrium-col-ease),
+    color 0.16s ease;
+}
+.atrium-dock-trigger[data-near='true'] .atrium-dock-trigger-chevron {
+  color: #14110f;
+  animation: atrium-dock-chevron-float 1.15s cubic-bezier(0.37, 0, 0.63, 1) infinite;
 }
 .atrium-dock-trigger:hover .atrium-dock-trigger-chevron {
+  color: #14110f;
   transform: translateY(-2px);
 }
 
@@ -1008,6 +1232,7 @@ div.atrium-dock-sheet-card .cols .how:focus-visible {
     transition: none !important;
     transition-delay: 0s !important;
   }
+  .atrium-dock-trigger[data-near='true'] .atrium-dock-trigger-chevron,
   .atrium-chapter-enter[data-dir='next'],
   .atrium-chapter-enter[data-dir='prev'] {
     animation: none !important;
@@ -1038,6 +1263,7 @@ html[data-atr-motion='off'] .atrium-dock-dot {
   transition: none !important;
   transition-delay: 0s !important;
 }
+html[data-atr-motion='off'] .atrium-dock-trigger[data-near='true'] .atrium-dock-trigger-chevron,
 html[data-atr-motion='off'] .atrium-sheet-col-title,
 html[data-atr-motion='off'] .atrium-chapter-enter[data-dir='next'],
 html[data-atr-motion='off'] .atrium-chapter-enter[data-dir='prev'] {

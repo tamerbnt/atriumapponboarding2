@@ -135,8 +135,10 @@ import { AtriumBrandMark } from '../modals/DesktopUpgradeModal';
 import { resolveTransitionOrigin } from '../../utils/themeTransition';
 import { OnboardingColumnStage, type OnboardingColumnStageHandle } from './OnboardingColumnStage';
 import { AuthValueDock } from './AuthValueDock';
-import { AuthConceptsPreviewOverlay, AuthPreviewTriggerButton } from './AuthConceptsPreview';
+import { getMosaicExitTotalMs, MosaicBackdrop } from './MosaicBackdrop';
+import { MaskedRevealText } from './MaskedRevealText';
 import { OnboardingEmailVerifyStep } from './OnboardingEmailVerifyStep';
+import { OnboardingDialogueFlow } from './OnboardingDialogueFlow';
 import { OnboardingLanguageStep } from './OnboardingLanguageStep';
 import { OnboardingPasswordStep } from './OnboardingPasswordStep';
 import { OnboardingTailorStep } from './OnboardingTailorStep';
@@ -399,7 +401,6 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   const [columnStep, setColumnStep] = useState<number>(initialStep);
   const [cascadeBaseMs, setCascadeBaseMs] = useState<number>(30);
   const [isLaunchingToDashboard, setIsLaunchingToDashboard] = useState(false);
-  const [conceptsPreviewOpen, setConceptsPreviewOpen] = useState(false);
   const [showLaunchLoader, setShowLaunchLoader] = useState(false);
   const [launchLockupReady, setLaunchLockupReady] = useState(false);
   const launchPersistDeferredRef = useRef(false);
@@ -557,6 +558,8 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
     !showLanguageStep &&
     !showPasswordStep &&
     !isReturningPlayPreview;
+  const isPhotoGridStage = isAuthStage || isEmailVerifyStage;
+  const [dialogueCategoryConfirmTick, setDialogueCategoryConfirmTick] = useState(0);
   const isLanguageStage =
     currentStep === 0 && showLanguageStep && !showPasswordStep && !isReturningPlayPreview;
   const isPasswordStage = currentStep === 0 && showPasswordStep && !isReturningPlayPreview;
@@ -574,6 +577,16 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   const prevBallStageRef = useRef<number>(logicalBallStage);
   const justExitedAuth = prevAuthStageRef.current && !isAuthStage;
   const [isAuthExitSliding, setIsAuthExitSliding] = useState<boolean>(false);
+  const [isMosaicExiting, setIsMosaicExiting] = useState<boolean>(false);
+  const mosaicExitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    return () => {
+      if (mosaicExitTimerRef.current) {
+        clearTimeout(mosaicExitTimerRef.current);
+        mosaicExitTimerRef.current = null;
+      }
+    };
+  }, []);
   useEffect(() => {
     const wasAuth = prevAuthStageRef.current;
     const prevStage = prevBallStageRef.current;
@@ -582,17 +595,30 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
 
     if (isAuthStage) {
       setIsAuthExitSliding(false);
+      if (mosaicExitTimerRef.current) {
+        clearTimeout(mosaicExitTimerRef.current);
+        mosaicExitTimerRef.current = null;
+      }
+      setIsMosaicExiting(false);
       if (!wasAuth) setColumnStep(0);
       return;
     }
     if (wasAuth) {
       // Leaving Auth plays the opening terrace-roll & ball-fall onto Column 0
       setIsAuthExitSliding(true);
+      if (!isReducedMotion) {
+        setIsMosaicExiting(true);
+        if (mosaicExitTimerRef.current) clearTimeout(mosaicExitTimerRef.current);
+        mosaicExitTimerRef.current = setTimeout(() => {
+          mosaicExitTimerRef.current = null;
+          setIsMosaicExiting(false);
+        }, getMosaicExitTotalMs('leftEdge'));
+      }
       return;
     }
     if (logicalBallStage === prevStage) return;
     setColumnStep((col) => (logicalBallStage > prevStage ? col + 1 : Math.max(0, col - 1)));
-  }, [isAuthStage, logicalBallStage]);
+  }, [isAuthStage, logicalBallStage, isReducedMotion]);
   const returnToAuthWithColumnTransition = () => {
     if (onRequestBackToAuth) {
       onRequestBackToAuth(() => {
@@ -869,7 +895,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
           }
         });
         if (instantLang || !cameFromOnboardingOAuth) {
-          setShowLanguageStep(true);
+          setShowEmailVerifyStep(false);
+          setShowLanguageStep(false);
+          setCurrentStep(1);
         } else {
           if (googleHandoffTimerRef.current) {
             clearTimeout(googleHandoffTimerRef.current);
@@ -877,7 +905,11 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
           googleHandoffTimerRef.current = setTimeout(() => {
             googleHandoffTimerRef.current = null;
             if (!cancelled) {
-              scheduleAfterContinueSlingshot(() => setShowLanguageStep(true));
+              scheduleAfterContinueSlingshot(() => {
+                setShowEmailVerifyStep(false);
+                setShowLanguageStep(false);
+                setCurrentStep(1);
+              });
             }
           }, 1000);
         }
@@ -923,31 +955,23 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   const handleGoogleLogin = async () => {
     if (isGoogleLoading || isGoogleConnected) return;
     if (!isSupabaseConfigured()) {
-      if (import.meta.env.DEV) {
-        if (!fullName.trim()) setFullName('Dev Owner');
-        if (!email.trim()) setEmail('dev@atrium.local');
-        if (!password.trim()) setPassword('DevPass123!');
-        setAuthInfoNotice(null);
-        setStep0Error(null);
-        setIsGoogleConnected(true);
-        if (googleHandoffTimerRef.current) {
-          clearTimeout(googleHandoffTimerRef.current);
-        }
-        googleHandoffTimerRef.current = setTimeout(() => {
-          googleHandoffTimerRef.current = null;
-          scheduleAfterContinueSlingshot(() => setShowLanguageStep(true));
-        }, 320);
-        return;
-      }
+      if (!fullName.trim()) setFullName('Preview Owner');
+      if (!email.trim()) setEmail('owner@atrium.local');
+      if (!password.trim()) setPassword('AtriumDemo123!');
       setAuthInfoNotice(null);
-      notifyModalValidationError();
-      setStep0Error(
-        isAr
-          ? 'خدمة المصادقة غير مهيأة حالياً. يرجى ضبط إعدادات Supabase.'
-          : isFr
-          ? 'Le service d’authentification n’est pas configuré. Veuillez configurer Supabase.'
-          : 'Authentication service is not configured. Please configure Supabase.'
-      );
+      setStep0Error(null);
+      setIsGoogleConnected(true);
+      if (googleHandoffTimerRef.current) {
+        clearTimeout(googleHandoffTimerRef.current);
+      }
+      googleHandoffTimerRef.current = setTimeout(() => {
+        googleHandoffTimerRef.current = null;
+        scheduleAfterContinueSlingshot(() => {
+          setShowEmailVerifyStep(false);
+          setShowLanguageStep(false);
+          setCurrentStep(1);
+        });
+      }, 320);
       return;
     }
     setIsGoogleLoading(true);
@@ -1030,7 +1054,11 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
           // ignore storage errors
         }
         setOAuthPopupHandoffActive(false);
-        scheduleAfterContinueSlingshot(() => setShowLanguageStep(true));
+        scheduleAfterContinueSlingshot(() => {
+          setShowEmailVerifyStep(false);
+          setShowLanguageStep(false);
+          setCurrentStep(1);
+        });
       }, 1000);
     } catch (err: any) {
       setOAuthPopupHandoffActive(false);
@@ -1660,17 +1688,6 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
   }, [isAuthenticated, currentUser, currentActiveScreen, currentBusinessCategory]);
 
   const validateStep0 = (): boolean => {
-    if (!isSupabaseConfigured()) {
-      notifyModalValidationError();
-      setStep0Error(
-        isAr
-          ? 'خدمة المصادقة غير مهيأة حالياً. يرجى ضبط إعدادات Supabase.'
-          : isFr
-          ? 'Le service d’authentification n’est pas configuré. Veuillez configurer Supabase.'
-          : 'Authentication service is not configured. Please configure Supabase.'
-      );
-      return false;
-    }
     if (!fullName.trim()) {
       notifyModalValidationError();
       setStep0Error(
@@ -2160,21 +2177,8 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       return;
     }
 
-    if (import.meta.env.DEV) {
-      setFlowStepError(null);
-      launchWithTransition();
-      return;
-    }
-
-    setIsLaunchingToDashboard(false);
-    notifyModalValidationError();
-    setFlowStepError(
-      isAr
-        ? 'خدمة المصادقة غير مهيأة حالياً. يرجى ضبط إعدادات Supabase.'
-        : isFr
-        ? 'Le service d’authentification n’est pas configuré. Veuillez configurer Supabase.'
-        : 'Authentication service is not configured. Please configure Supabase.'
-    );
+    setFlowStepError(null);
+    launchWithTransition();
   };
 
   // Interactive Stage 08 / 09 / 10 warm greetings
@@ -2392,7 +2396,8 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                 setIsEmailVerifyPreview(false);
                 scheduleAfterContinueSlingshot(() => {
                   setShowEmailVerifyStep(false);
-                  setShowLanguageStep(true);
+                  setShowLanguageStep(false);
+                  setCurrentStep(1);
                 });
                 return true;
               }
@@ -2424,7 +2429,8 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                   }
                   scheduleAfterContinueSlingshot(() => {
                     setShowEmailVerifyStep(false);
-                    setShowLanguageStep(true);
+                    setShowLanguageStep(false);
+                    setCurrentStep(1);
                   });
                   return true;
                 })
@@ -2453,10 +2459,10 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
             if (isPasswordStage) {
               return false;
             }
-            if (import.meta.env.DEV && !isSupabaseConfigured()) {
-              if (!fullName.trim()) setFullName('Dev Owner');
-              if (!email.trim()) setEmail('dev@atrium.local');
-              if (!password.trim()) setPassword('DevPass123!');
+            if (!isSupabaseConfigured()) {
+              if (!fullName.trim()) setFullName('Preview Owner');
+              if (!email.trim()) setEmail('owner@atrium.local');
+              if (!password.trim()) setPassword('AtriumDemo123!');
               setStep0Error(null);
               setEmailVerifyCode('');
               setEmailVerifyError(null);
@@ -2963,21 +2969,31 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         )}
         <h1
           style={{ '--cascade-idx': 1, '--cascade-step': '52ms' } as React.CSSProperties}
-          className={`onb-cascade-item onb-cascade-text text-[var(--ob-text-heading,#FFF5EE)] ${
+          className={`onb-cascade-text text-[var(--ob-text-heading,#FFF5EE)] ${
             currentStep === 0 && !isEmailVerifyStage && !isLanguageStage && !isPasswordStage
               ? 'onboarding-auth-title'
               : 'onboarding-title'
           }`}
         >
-          {currentStep === 0 && !isEmailVerifyStage && !isLanguageStage && !isPasswordStage ? (
-            isAr ? 'أنشئ حساب أتريوم' : isFr ? 'Créez votre compte Atrium' : 'Create your Atrium account'
-          ) : (
-            meta.title
-          )}
+          <MaskedRevealText
+            text={
+              currentStep === 0 && !isEmailVerifyStage && !isLanguageStage && !isPasswordStage
+                ? isAr
+                  ? 'أنشئ حساب أتريوم'
+                  : isFr
+                  ? 'Créez votre compte Atrium'
+                  : 'Create your Atrium account'
+                : meta.title
+            }
+            isRtl={isAr}
+            delayMs={isAuthStage ? 80 : 40}
+            wordStaggerMs={26}
+            durationMs={480}
+          />
         </h1>
         {showSubtext && meta.subtext && (
           <p
-            style={{ '--cascade-idx': 2, '--cascade-step': '24ms' } as React.CSSProperties}
+            style={{ '--cascade-idx': 2, '--cascade-step': '32ms' } as React.CSSProperties}
             className={`onb-cascade-item onb-cascade-text font-normal text-[var(--onb-ink-muted)] ${
               isTightHeight
                 ? 't-small line-clamp-1'
@@ -3090,111 +3106,182 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       data-pal="default"
       data-theme="light"
       data-mode="light"
-      data-stage={isAuthStage ? 'auth' : 'flow'}
+      data-stage={isPhotoGridStage ? 'auth' : 'flow'}
       data-launching={isLaunchingToDashboard ? 'true' : undefined}
       data-sound="none"
       dir="ltr"
-      className="onboarding-backdrop onboarding-backdrop--light onb-pure-white-shell onb-floating-groups selection:bg-[var(--pri)] selection:text-[var(--on-pri)]"
+      className={`onboarding-backdrop onboarding-backdrop--light onb-pure-white-shell onb-floating-groups ${
+        isPhotoGridStage ? 'atrium-photo-grid-shell' : '!bg-[#FFFFFF]'
+      } selection:bg-[var(--pri)] selection:text-[var(--on-pri)]`}
     >
-      {/* Pure solid #FFFFFF background — zero gradient behind Sign-Up and Onboarding */}
+      {/* Pure solid #FFFFFF background — column & ball stage removed in favor of conversational onboarding */}
 
-      {/* Mobile Compact Top Stage (< lg) — kept at fixed 184px to avoid ResizeObserver reallocations during ball launch */}
-      {!isDesktopStage && (
-        <div
-          className={`lg:hidden w-full h-[184px] shrink-0 overflow-hidden ${
-            isAuthStage
-              ? 'absolute inset-x-0 top-0 pointer-events-none opacity-0 z-0'
-              : 'relative opacity-100 z-[1]'
-          }`}
-        >
-          <OnboardingColumnStage
-            stepIndex={columnStep}
-            maxStep={Math.max(MAX_ONBOARDING_STEP, columnStep + 1)}
-            isAuthStage={isAuthStage}
-            playLaunchOnMount={initialPreviewView === 'email_verify'}
-            isFinalStep={currentStep >= MAX_ONBOARDING_STEP}
-            pulseKey={ballPulseKey}
-            isLaunching={isLaunchingToDashboard}
-            onLaunchLockupReady={handleLaunchLockupReady}
-            compact
-            transparentBackdrop
-            className="w-full h-[184px]"
-          />
-        </div>
-      )}
-
-      {/* Desktop Full-Viewport Seamless Stage (>= lg) — mounted only on desktop viewports */}
-      {isDesktopStage && (
-        <OnboardingColumnStage
-          stepIndex={columnStep}
-          maxStep={Math.max(MAX_ONBOARDING_STEP, columnStep + 1)}
-          isAuthStage={isAuthStage}
-          playLaunchOnMount={initialPreviewView === 'email_verify'}
-          isFinalStep={currentStep >= MAX_ONBOARDING_STEP}
-          pulseKey={ballPulseKey}
-          isLaunching={isLaunchingToDashboard}
-          onLaunchLockupReady={handleLaunchLockupReady}
-          controlRef={desktopStageControlRef}
-          fullscreen
-          transparentBackdrop
-          className="hidden lg:block"
+      {/* Conversational pure-white onboarding (zero columns, zero ball, zero buttons) */}
+      {!isPhotoGridStage && (
+        <OnboardingDialogueFlow
+          language={language}
+          onSelectLanguage={(lang) => setLanguage(lang, false)}
+          landingPageUrl={LANDING_PAGE_URL}
+          isReducedMotion={isReducedMotion}
+          fullName={fullName}
+          email={email}
+          oauthNeedsPasswordSetup={oauthNeedsPasswordSetup}
+          onPasswordSetupDone={() => setOauthNeedsPasswordSetup(false)}
+          primaryFrustration={primaryFrustration}
+          onSelectFrustration={(id) => {
+            setPrimaryFrustration(id);
+            setFlowStepError(null);
+          }}
+          selectedGoalId={selectedGoalId}
+          onSelectGoal={(id) => {
+            setSelectedGoalId(id);
+            setFlowStepError(null);
+          }}
+          onOpenGoalPreview={(id) => {
+            void loadFeatureBlueprintModal().catch(() => undefined);
+            handleOpenGoalModal(id);
+          }}
+          dailyWorkflow={dailyWorkflow}
+          onSelectWorkflow={(id) => {
+            setDailyWorkflow(id);
+            setFlowStepError(null);
+          }}
+          teamScale={teamScale}
+          onSelectTeamScale={(id) => {
+            setTeamScale(id);
+            setTailorAnswers((prev) => {
+              if (!prev) return prev;
+              const isSoloScale = id === 'solo' || activeCategory === 'freelance_solo';
+              const nextOverrides = { ...prev.moduleOverrides };
+              delete nextOverrides.staff;
+              delete nextOverrides.card_staff_badge;
+              if (id === 'large') delete nextOverrides.bi_reports;
+              return {
+                ...prev,
+                hasTeam: !isSoloScale,
+                useTasks: !isSoloScale ? prev.useTasks : false,
+                locations: id === 'large' ? 'multi' : prev.locations,
+                moduleOverrides: nextOverrides,
+              };
+            });
+            setFlowStepError(null);
+          }}
+          settlementStyle={settlementStyle}
+          onSelectSettlement={(id) => {
+            setSettlementStyle(id);
+            setFlowStepError(null);
+          }}
+          catalogSearchQuery={catalogSearchQuery}
+          onChangeCatalogSearchQuery={setCatalogSearchQuery}
+          topTradeMatches={topTradeMatches}
+          selectedTrade={selectedTrade}
+          onSelectTrade={(trade) => {
+            if (isTradeComingSoon(trade.id)) {
+              setComingSoonNoticeTradeId(trade.id);
+              return;
+            }
+            setComingSoonNoticeTradeId(null);
+            setFlowStepError(null);
+            setSelectedTradeId(trade.id);
+            if (trade.id.startsWith('custom_')) setCustomTradeObject(trade);
+          }}
+          referralSources={REFERRAL_SOURCES}
+          referralSource={referralSource}
+          onSelectReferral={(id) => {
+            setReferralSource(id);
+            setFlowStepError(null);
+          }}
+          orderedCategories={orderedStep8Categories}
+          categoryTitleFor={(cat) =>
+            CATEGORY_SECTOR_CONTEXT[cat]?.title[language] || CATEGORY_METADATA[cat].title
+          }
+          derivedCategory={derivedCategory}
+          hasDiscoveryCategorySignal={hasDiscoveryCategorySignal}
+          manualCategoryOverride={manualCategoryOverride}
+          activeCategory={activeCategory}
+          activeCategoryTitle={activeCategoryTitle}
+          onSelectCategory={(cat) => {
+            setManualCategoryOverride(cat);
+            setTailorAnswers((prev) =>
+              mergeTailoringForCategorySwitch(prev, cat, {
+                selectedTradeId,
+                teamScale,
+                dailyWorkflow,
+                settlementStyle,
+                primaryFrustration,
+                selectedGoalId,
+              })
+            );
+          }}
+          onOpenCategoryDetails={(cat) => {
+            void loadCategoryShowcaseScreen().catch(() => undefined);
+            preloadAllCategoryShowcasePhotos(cat);
+            setActiveDetailsCategory(cat);
+          }}
+          tailorAnswers={effectiveTailorAnswers}
+          tailorPlan={tailorPlan}
+          onChangeTailorAnswers={setTailorAnswers}
+          workspaceName={workspaceName}
+          onChangeWorkspaceName={(v) => {
+            setWorkspaceName(v);
+            if (stage9Error) setStage9Error(null);
+          }}
+          phone={phone}
+          onChangePhone={(v) => {
+            setPhone(v);
+            if (stage9Error) setStage9Error(null);
+          }}
+          branchAddress={branchAddress}
+          onChangeBranchAddress={setBranchAddress}
+          wilayaCode={wilayaCode}
+          onChangeWilayaCode={setWilayaCode}
+          wilayaOptions={wilayaOptions}
+          stage9Error={stage9Error}
+          onValidateStage9={validateStage9}
+          selectedPlanTier={selectedPlanTier}
+          onSelectPlanTier={setSelectedPlanTier}
+          selectedBillingCycle={selectedBillingCycle}
+          onSelectBillingCycle={setSelectedBillingCycle}
+          licenseKeyInput={licenseKeyInput}
+          onChangeLicenseKeyInput={(v) => {
+            setLicenseKeyInput(v);
+            if (licenseKeyError) setLicenseKeyError(null);
+          }}
+          appliedVoucherCode={appliedVoucherCode}
+          appliedVoucherTier={appliedVoucherTier}
+          appliedVoucherCycle={appliedVoucherCycle}
+          licenseKeyError={licenseKeyError}
+          onApplyLicenseKey={handleApplyLicenseKey}
+          theme={theme}
+          themeMode={themeMode}
+          palette={palette}
+          onSelectThemeMode={(mode, event) =>
+            setThemeMode(mode, {
+              origin: resolveTransitionOrigin(event),
+              sourceElement: event.currentTarget,
+            })
+          }
+          onSelectPalette={(pal, event) =>
+            setPalette(pal, {
+              origin: resolveTransitionOrigin(event),
+              sourceElement: event.currentTarget,
+            })
+          }
+          isLaunchingToDashboard={isLaunchingToDashboard}
+          onLaunchWorkspace={handleLaunchWorkspace}
+          onSignOut={isAuthenticated ? () => logout() : undefined}
+          externalConfirmCategoryTick={dialogueCategoryConfirmTick}
         />
       )}
 
-      {/* Physical-left spacer: collapsed during Auth so Sign-up sits at exact viewport center matching Login,
-          then opens immediately while the right panel glides smoothly on GPU transform (zero layout reflow) */}
-      <div
-        aria-hidden="true"
-        className={`hidden lg:block h-full shrink-0 pointer-events-none ${
-          isAuthStage ? 'w-0' : 'w-[clamp(340px,36vw,500px)]'
-        }`}
-      />
-
-      {/* True Viewport-Center Atrium Logo shared identically across Sign-Up & Onboarding Steps */}
-      <div
-        aria-hidden="false"
-        data-auth-logo-anchor="true"
-        className={`pointer-events-none fixed inset-x-0 top-0 pt-[clamp(18px,2.8dvh,30px)] pb-5 ${
-          isAuthStage ? 'bg-gradient-to-b from-white via-white/95 to-transparent' : ''
-        } z-30 hidden lg:flex items-center justify-center ${
-          isLaunchingToDashboard ? 'opacity-0' : 'opacity-100'
-        } ${
-          isReducedMotion
-            ? ''
-            : 'transition-opacity duration-[600ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
-        }`}
-      >
-        <a
-          href={LANDING_PAGE_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={isAr ? 'الانتقال إلى موقع أتريوم' : isFr ? 'Aller sur le site Atrium' : 'Go to Atrium website'}
-          className={`${isLaunchingToDashboard ? 'pointer-events-none' : 'pointer-events-auto'} inline-flex items-center justify-center rounded-[10px] transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--onb-ink)]`}
-        >
-          <AtriumInteractiveLogo
-            height={isCompactHeight ? 38 : 46}
-            triggerKey={isAuthStage ? 'auth' : currentStep}
-            isReducedMotion={isReducedMotion}
-          />
-        </a>
-      </div>
-
-      {/* Right Onboarding Steps Canvas (fades calmly away on Launch so the real Step 11 ball takes center stage) */}
+      {/* Photo Grid Shell covers BOTH Auth and Email Verification */}
+      {isPhotoGridStage && (
       <div
         dir={isAr ? 'rtl' : 'ltr'}
         onClick={handleRightCanvasClick}
         onPointerOver={handleRightCanvasPointerOver}
         onPointerLeave={handleRightCanvasPointerLeave}
-        onAnimationEnd={(e) => {
-          if (e.target === e.currentTarget && isAuthExitSliding) {
-            setIsAuthExitSliding(false);
-          }
-        }}
         className={`relative z-10 flex-1 min-w-0 min-h-0 h-full flex flex-col bg-transparent ${
-          !isAuthStage && (justExitedAuth || isAuthExitSliding) && !isReducedMotion
-            ? 'onb-auth-exit-slide'
-            : ''
-        } ${
           isLaunchingToDashboard ? 'opacity-0 pointer-events-none' : 'opacity-100'
         } ${
           isReducedMotion
@@ -3204,7 +3291,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
       >
         <AuthValueDock
           language={language}
-          enabled={isAuthStage}
+          enabled={isPhotoGridStage}
           primaryCtaSound="action"
           primaryCtaLabel={
             onSwitchToLogin
@@ -3221,27 +3308,142 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
         >
         <main
           ref={mainScrollRef}
-          data-has-bottom-fade={!isAuthStage && hasFooterScrollEdge ? 'true' : 'false'}
-          className={`relative w-full mx-auto ${
-            isAuthStage
-              ? 'max-w-[1520px] px-[clamp(16px,3vw,44px)] pt-[clamp(16px,2.5dvh,28px)]'
-              : 'px-[clamp(20px,3.5vw,56px)] pt-[clamp(16px,2.5dvh,28px)]'
-          } ${
-            !isAuthStage
-              ? 'lg:pt-0 pb-[20px] overflow-y-auto'
-              : !isTightHeight
-              ? 'lg:pt-[clamp(86px,11dvh,104px)] pb-5 sm:pb-6 overflow-y-auto'
-              : 'lg:pt-[clamp(86px,11dvh,104px)] pb-6 overflow-y-auto'
-          } flex-1 min-h-0 flex flex-col items-center`}
+          data-has-bottom-fade="false"
+          className="atrium-photo-grid-main relative flex-1 min-h-0 h-full w-full flex flex-col justify-center items-center lg:items-end px-5 lg:pe-[5vw] xl:pe-[7vw] pt-14 pb-12 sm:pt-16 sm:pb-14"
         >
-          <div
-            className={`relative w-full flex flex-col items-center ${
-              isAuthStage ? 'shrink-0 my-auto' : 'min-h-0 flex-1'
-            }`}
-          >
-          {isAuthStage ? (
+          {/* Moving tilted photo grid ending naturally with whole uncut cards on the left side */}
+          <div className="absolute inset-0 z-0 overflow-hidden">
+            <div className="hidden lg:block absolute inset-0">
+              <MosaicBackdrop
+                language={language}
+                tiltAngleDeg={17}
+                isDark={false}
+                clearCenterFog
+                variant="leftEdge"
+              />
+            </div>
+            <div className="lg:hidden absolute inset-0">
+              <MosaicBackdrop
+                language={language}
+                tiltAngleDeg={12}
+                isDark={false}
+                clearCenterFog
+                variant="full"
+              />
+            </div>
+          </div>
+
+          <div className="atrium-photo-grid-form relative z-20 w-full max-w-[460px] shrink-0 flex flex-col items-center px-6 sm:px-8 py-6 lg:p-0 rounded-[20px] lg:rounded-none backdrop-blur-md lg:backdrop-blur-none border border-[rgba(20,17,15,0.10)] lg:border-0 shadow-[0_24px_60px_-24px_rgba(13,13,13,0.22)] lg:shadow-none">
+          {isEmailVerifyStage ? (
+            <motion.div
+              key="stage-email-verify-grid"
+              initial={isReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={
+                isReducedMotion
+                  ? { duration: 0.1 }
+                  : { duration: 0.3, ease: [0.16, 1, 0.3, 1] }
+              }
+              className="w-full max-w-[460px] mx-auto flex flex-col justify-center gap-6 py-4"
+            >
+              <div className="flex flex-col items-center gap-3 text-center">
+                <AtriumInteractiveLogo
+                  height={isCompactHeight ? 34 : 40}
+                  triggerKey="email-verify"
+                  isReducedMotion={isReducedMotion}
+                />
+                {renderQuestionHeader(true, false, false)}
+              </div>
+
+              <OnboardingEmailVerifyStep
+                language={language}
+                email={email}
+                password={password}
+                fullName={fullName}
+                isPreview={isEmailVerifyPreview}
+                code={emailVerifyCode}
+                onCodeChange={setEmailVerifyCode}
+                error={emailVerifyError}
+                onErrorChange={setEmailVerifyError}
+                shakeKey={emailVerifyShakeKey}
+                onVerified={() => {
+                  setEmailVerifyError(null);
+                  if (isEmailVerifyPreview && initialPreviewView === 'email_verify' && onExitPreview) {
+                    setIsEmailVerifyPreview(false);
+                    setShowEmailVerifyStep(false);
+                    onExitPreview();
+                    return;
+                  }
+                  if (isEmailVerifyPreview) {
+                    setIsEmailVerifyPreview(false);
+                    setShowEmailVerifyStep(false);
+                    return;
+                  }
+                  setIsEmailVerifyPreview(false);
+                  setShowEmailVerifyStep(false);
+                  setShowLanguageStep(false);
+                  setCurrentStep(1);
+                }}
+                onChangeEmail={() => {
+                  setEmailVerifyError(null);
+                  setShowEmailVerifyStep(false);
+                }}
+                onExitPreview={() => {
+                  setEmailVerifyError(null);
+                  setIsEmailVerifyPreview(false);
+                  setShowEmailVerifyStep(false);
+                  if (initialPreviewView === 'email_verify') onExitPreview?.();
+                }}
+              />
+
+              <div className="pt-2 flex items-center justify-between gap-4 w-full">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isEmailVerifyPreview && initialPreviewView === 'email_verify' && onExitPreview) {
+                      setIsEmailVerifyPreview(false);
+                      setShowEmailVerifyStep(false);
+                      onExitPreview();
+                      return;
+                    }
+                    setEmailVerifyError(null);
+                    setShowEmailVerifyStep(false);
+                  }}
+                  className="text-[14px] leading-[20px] font-medium text-[var(--onb-ink-muted)] hover:text-[var(--onb-ink)] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  {isAr ? 'رجوع' : isFr ? 'Retour' : 'Back'}
+                </button>
+                <LiquidButton
+                  key="onb-email-verify-continue-btn"
+                  id="onb-email-verify-continue"
+                  kind="continue"
+                  tone="ink"
+                  size={40}
+                  onPress={() => {
+                    const cfg = getContinueConfig();
+                    if (!cfg) return false;
+                    const res = cfg.onClick();
+                    if (res === false) {
+                      setErrorShakeTick((t) => t + 1);
+                      notifyModalValidationError();
+                      return false;
+                    }
+                    return res;
+                  }}
+                  labels={{
+                    idle: primaryContinueLabel,
+                    busy: primaryContinueLabel,
+                    done: primaryContinueLabel,
+                    error: primaryContinueLabel,
+                  }}
+                  aria-label={primaryContinueLabel}
+                  className="shrink-0"
+                />
+              </div>
+            </motion.div>
+          ) : isAuthStage ? (
             /* =============================================================== */
-            /* AUTH STAGE: CLEAN PURE-WHITE FORM (LEFT STAGE HOLDS THE COLUMN) */
+            /* AUTH STAGE: CLEAN PURE-WHITE FORM (INSIDE PHOTO GRID)           */
             /* =============================================================== */
             <motion.div
               key="stage-auth"
@@ -3297,7 +3499,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                   <div
                     data-auth-logo-anchor="true"
                     style={{ '--cascade-idx': 0, '--cascade-step': '24ms' } as React.CSSProperties}
-                    className="onb-cascade-item flex lg:hidden items-center justify-center shrink-0"
+                    className="onb-cascade-item flex items-center justify-center shrink-0"
                   >
                     <a
                       href={LANDING_PAGE_URL}
@@ -3476,11 +3678,11 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                 onTouchStart={handleTouchStart}
                 onTouchEnd={handleTouchEnd}
               >
-                {/* Mobile Brand Anchor (Desktop logo is fixed viewport top-center) */}
+                {/* Brand Anchor centered inside the form column */}
                 <div
                   data-auth-logo-anchor="true"
                   style={{ '--cascade-idx': 0, '--cascade-step': '24ms' } as React.CSSProperties}
-                  className="onb-cascade-item flex lg:hidden items-center justify-center shrink-0"
+                  className="onb-cascade-item flex items-center justify-center shrink-0"
                 >
                   <a
                     href={LANDING_PAGE_URL}
@@ -3832,9 +4034,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                 isReducedMotion
                   ? { duration: 0.1 }
                   : {
-                      duration: 0.36,
-                      delay: justExitedAuth ? 0.18 : 0,
-                      ease: [0.22, 1, 0.36, 1],
+                      duration: 0.44,
+                      delay: justExitedAuth ? 0.24 : 0,
+                      ease: [0.16, 1, 0.3, 1],
                     }
               }
               style={
@@ -3887,7 +4089,7 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
                       ? 'step-tailor'
                       : currentStep
                   }
-                  className={`w-full ${currentStep === 6 ? 'h-full flex-1 min-h-0 flex flex-col' : ''}`}
+                  className={`atrium-step-reveal w-full ${currentStep === 6 ? 'h-full flex-1 min-h-0 flex flex-col' : ''}`}
                 >
 
                   {isEmailVerifyStage && (
@@ -5185,25 +5387,8 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
             />
           )}
         </AuthValueDock>
-
-        {isAuthStage && (
-          <>
-            <AuthPreviewTriggerButton
-              language={language}
-              onClick={() => setConceptsPreviewOpen(true)}
-            />
-            <AuthConceptsPreviewOverlay
-              isOpen={conceptsPreviewOpen}
-              initialMode="signup"
-              language={language}
-              onClose={() => setConceptsPreviewOpen(false)}
-            />
-          </>
-        )}
-
-        {/* Dedicated scroll-aware footer band (Language & Steps 1..11) */}
-        {renderFloatingBottomNavigation()}
       </div>
+      )}
 
       {/* Feature Blueprint Modal (Step 2, lazy-loaded & prefetched on idle) */}
       <Suspense fallback={null}>
@@ -5259,8 +5444,9 @@ export const PowerOnboardingScreen: React.FC<PowerOnboardingScreenProps> = ({
               })
             );
             pendingStepAfterCategoryModalRef.current = null;
-            pendingTailorAfterCategoryModalRef.current = true;
+            pendingTailorAfterCategoryModalRef.current = false;
             setActiveDetailsCategory(null);
+            setDialogueCategoryConfirmTick((t) => t + 1);
           }}
           language={language}
         />

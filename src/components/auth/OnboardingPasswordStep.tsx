@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, Eye, EyeOff, LogOut } from 'lucide-react';
 import type { SupportedLanguage } from '../../types/index';
+import { isSupabaseConfigured } from '../../lib/supabase/client';
 import { authService } from '../../lib/supabase/services/authService';
 import {
   evaluatePasswordStrength,
@@ -86,6 +87,10 @@ export const OnboardingPasswordStep: React.FC<OnboardingPasswordStepProps> = ({
 
     setIsSubmitting(true);
     try {
+      if (!isSupabaseConfigured()) {
+        await onSuccess();
+        return;
+      }
       const res = await authService.setInitialPassword({
         password,
         confirmPassword,

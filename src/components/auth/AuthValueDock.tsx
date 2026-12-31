@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ArrowUpRight, ChevronDown, ChevronUp, X } from 'lucide-react';
 import type { SupportedLanguage } from '../../types/index';
+import { AtriumLogo } from '@/atrium/core';
 import { CategoryHelpModal } from './CategoryHelpModal';
 
 const LANDING_PAGE_URL =
@@ -730,6 +731,7 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
   const bodyFont = isAr ? 'var(--auth-font-body-ar)' : 'var(--auth-font-body)';
 
   const [isDockRevealed, setIsDockRevealed] = useState(false);
+  const [isNearTrigger, setIsNearTrigger] = useState(false);
   const [helpModalOpen, setHelpModalOpen] = useState(false);
   const [waveActive, setWaveActive] = useState(false);
   const [waveIndex, setWaveIndex] = useState(-1);
@@ -749,6 +751,38 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
   const activeChapterRef = useRef<ChapterId | null>(null);
   activeChapterRef.current = activeChapter;
 
+  useEffect(() => {
+    if (!enabled || isDockRevealed) {
+      setIsNearTrigger(false);
+      return;
+    }
+    const pointDistanceToRect = (x: number, y: number, rect: DOMRect) => {
+      const dx = Math.max(rect.left - x, 0, x - rect.right);
+      const dy = Math.max(rect.top - y, 0, y - rect.bottom);
+      return Math.hypot(dx, dy);
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+      const triggerEl = revealTriggerRef.current;
+      if (!triggerEl) return;
+      const dist = pointDistanceToRect(e.clientX, e.clientY, triggerEl.getBoundingClientRect());
+      if (dist <= 96) {
+        setIsNearTrigger(true);
+      } else if (dist > 120) {
+        setIsNearTrigger(false);
+      }
+    };
+    const onPointerLeaveWindow = () => {
+      setIsNearTrigger(false);
+    };
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    document.addEventListener('mouseleave', onPointerLeaveWindow);
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      document.removeEventListener('mouseleave', onPointerLeaveWindow);
+    };
+  }, [enabled, isDockRevealed]);
+
   const stopWave = useCallback(() => {
     setWaveActive(false);
     setWaveIndex(-1);
@@ -756,6 +790,7 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
   }, []);
 
   const revealDock = useCallback((e?: React.MouseEvent<HTMLButtonElement>) => {
+    setIsNearTrigger(false);
     if (e && (e.clientX !== 0 || e.clientY !== 0)) {
       revealCursorRef.current = { x: e.clientX, y: e.clientY };
     } else {
@@ -774,6 +809,7 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
     setActiveChapter(null);
     setIsSwitching(false);
     setIsDockRevealed(false);
+    setIsNearTrigger(false);
     setWaveActive(false);
     setWaveIndex(-1);
     revealCursorRef.current = null;
@@ -896,6 +932,7 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
   const activeRow = renderedChapter.exampleRows[openColumnIdx] || renderedChapter.exampleRows[0];
 
   const openChapter = (id: ChapterId) => {
+    setIsNearTrigger(false);
     stopWave();
     if (!isDockRevealed) {
       setIsDockRevealed(true);
@@ -1240,11 +1277,12 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
         </div>
       </div>
 
-      {/* Bare bottom trigger (floats directly on pure white canvas — no bar, no curved box, no pill) */}
+      {/* Bare bottom trigger with Atrium logo and proximity-animated chevron */}
       <button
         ref={revealTriggerRef}
         type="button"
         data-hidden={isDockRevealed ? 'true' : 'false'}
+        data-near={isNearTrigger && !isDockRevealed ? 'true' : 'false'}
         aria-expanded={isDockRevealed}
         aria-controls="atrium-floating-dock-nav"
         onClick={revealDock}
@@ -1282,14 +1320,15 @@ export const AuthValueDock: React.FC<AuthValueDockProps> = ({
             }}
             className="font-bold text-[#14110F]"
           >
-            {isAr ? 'اكتشف أتريوم' : isFr ? 'Découvrez Atrium' : 'Discover Atrium'}
+            {isAr ? 'اكتشف' : isFr ? 'Découvrez' : 'Discover'}
           </span>
-          <span aria-hidden="true" className="text-[#B8B2AB]">
-            ·
-          </span>
-          <span className="font-normal text-[#6E6862] transition-colors duration-150 group-hover:text-[#14110F]">
-            {isAr ? 'انقر للكشف' : isFr ? 'Cliquez pour révéler' : 'Click to uncover'}
-          </span>
+          <AtriumLogo
+            variant="horizontal"
+            tone="on-white"
+            height={14}
+            title="Atrium"
+            className="-translate-y-[0.5px] shrink-0"
+          />
         </span>
 
         <ChevronUp

@@ -38,7 +38,8 @@ import { KineticModalShell } from '../ui/kinetic/KineticModalShell';
 import { OnboardingBackdrop } from './OnboardingBackdrop';
 import { LoginSpaceSelectorModal } from './LoginSpaceSelectorModal';
 import { AuthValueDock } from './AuthValueDock';
-import { AuthConceptsPreviewOverlay, AuthPreviewTriggerButton } from './AuthConceptsPreview';
+import { getMosaicExitTotalMs, MosaicBackdrop } from './MosaicBackdrop';
+import { MaskedRevealText } from './MaskedRevealText';
 import { OnbFormRow, OnbNoticeRow, OnbRowGroup } from './OnboardingRowSystem';
 import { AtriumBrandMark } from '../modals/DesktopUpgradeModal';
 
@@ -101,7 +102,35 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [referralErrorShakeKey, setReferralErrorShakeKey] = useState(0);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [isGoogleConnected, setIsGoogleConnected] = useState(false);
-  const [conceptsPreviewOpen, setConceptsPreviewOpen] = useState(false);
+  const [isMosaicExiting, setIsMosaicExiting] = useState(false);
+  const mosaicExitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (mosaicExitTimerRef.current) {
+        clearTimeout(mosaicExitTimerRef.current);
+        mosaicExitTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const handleStartOnboardingWithExit = () => {
+    if (isMosaicExiting) return;
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
+        document.documentElement.getAttribute('data-atr-motion') === 'off');
+    if (prefersReduced) {
+      onStartOnboarding();
+      return;
+    }
+    setIsMosaicExiting(true);
+    if (mosaicExitTimerRef.current) clearTimeout(mosaicExitTimerRef.current);
+    mosaicExitTimerRef.current = setTimeout(() => {
+      mosaicExitTimerRef.current = null;
+      onStartOnboarding();
+    }, Math.min(820, getMosaicExitTotalMs('leftEdge')));
+  };
 
   useEffect(() => {
     let active = true;
@@ -249,7 +278,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     return () => window.removeEventListener('resize', onResize);
   }, []);
   const isCompactHeight = viewportHeight < 740;
-  const isTightHeight = viewportHeight < 630;
 
   const markOnboardedSession = () => {
     try {
@@ -264,10 +292,18 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
   const handleGoogleLogin = async () => {
     if (isGoogleLoading || isGoogleConnected) return;
-    if (import.meta.env.DEV && !cloudAuthConfigured) {
+    if (!cloudAuthConfigured) {
       setError(null);
       clearAuthTransitionErrorAction();
-      onStartOnboarding();
+      setIsGoogleConnected(true);
+      if (googleHandoffTimerRef.current) {
+        clearTimeout(googleHandoffTimerRef.current);
+      }
+      googleHandoffTimerRef.current = setTimeout(() => {
+        googleHandoffTimerRef.current = null;
+        setIsGoogleConnected(false);
+        handleStartOnboardingWithExit();
+      }, 280);
       return;
     }
     setIsGoogleLoading(true);
@@ -312,7 +348,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       if (needsOnboarding) {
         googleHandoffTimerRef.current = setTimeout(() => {
           googleHandoffTimerRef.current = null;
-          onStartOnboarding();
+          handleStartOnboardingWithExit();
         }, 250);
         return;
       }
@@ -342,8 +378,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     e.preventDefault();
     setError(null);
     clearAuthTransitionErrorAction();
-    if (import.meta.env.DEV && !cloudAuthConfigured) {
-      onStartOnboarding();
+    if (!cloudAuthConfigured) {
+      handleStartOnboardingWithExit();
       return;
     }
     if (!email.trim()) {
@@ -987,13 +1023,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       return;
     }
     if (!cloudAuthConfigured) {
-      setResetError(
-        isAr
-          ? 'هذا المحطة تعمل حالياً في الوضع المحلي (بدون خادم Supabase سحابي). تواصل مع مالك المؤسسة لإعادة تعيين بيانات الدخول.'
-          : isFr
-          ? 'Ce poste fonctionne en mode local hors-ligne (authentification cloud non configurée). Demandez au propriétaire de réinitialiser votre accès.'
-          : 'This terminal is running in local mode (cloud email recovery is not configured). Ask your workspace owner to reset your credentials.'
-      );
+      setResetError(null);
+      setResetSuccess(true);
       return;
     }
     setIsSendingReset(true);
@@ -1018,47 +1049,56 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       blur={3}
       dir={isAr ? 'rtl' : 'ltr'}
       data-sound="none"
-      className="onb-pure-white-shell onb-floating-groups selection:bg-[var(--pri)] selection:text-[var(--on-pri)]"
+      className="onb-pure-white-shell onb-floating-groups atrium-photo-grid-shell selection:bg-[var(--pri)] selection:text-[var(--on-pri)]"
     >
-      {/* True Viewport-Center Atrium Logo matching Onboarding */}
-      <div
-        aria-hidden="false"
-        data-auth-logo-anchor="true"
-        className="pointer-events-none fixed inset-x-0 top-0 pt-[clamp(18px,2.8dvh,30px)] pb-5 bg-gradient-to-b from-white via-white/95 to-transparent z-30 hidden lg:flex items-center justify-center"
-      >
-        <a
-          href={LANDING_PAGE_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={isAr ? 'الانتقال إلى موقع أتريوم' : isFr ? 'Aller sur le site Atrium' : 'Go to Atrium website'}
-          className="pointer-events-auto inline-flex items-center justify-center rounded-[10px] transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--onb-ink)]"
-        >
-          <AtriumInteractiveLogo height={isCompactHeight ? 38 : 46} />
-        </a>
-      </div>
-
       <AuthValueDock
         language={language}
         primaryCtaLabel={isAr ? 'إنشاء حساب' : isFr ? 'S’inscrire' : 'Sign up'}
-        onPrimaryCta={onStartOnboarding}
+        onPrimaryCta={handleStartOnboardingWithExit}
       >
         <main
-          className={`relative w-full max-w-[1520px] mx-auto px-[clamp(16px,3vw,44px)] pt-[clamp(16px,2.5dvh,28px)] lg:pt-[clamp(86px,11dvh,104px)] ${
-            !isTightHeight ? 'pb-5 sm:pb-6 overflow-y-auto' : 'pb-6 overflow-y-auto'
-          } flex-1 min-h-0 flex flex-col items-center`}
+          className="atrium-photo-grid-main relative flex-1 min-h-0 h-full w-full flex flex-col justify-center items-center lg:items-end px-5 lg:pe-[5vw] xl:pe-[7vw] pt-14 pb-12 sm:pt-16 sm:pb-14"
         >
-          <div className="relative w-full max-w-[460px] mx-auto my-auto shrink-0 flex flex-col">
+          {/* Moving tilted photo grid ending naturally with whole uncut cards on the left side */}
+          <div className="absolute inset-0 z-0 overflow-hidden">
+            <div className="hidden lg:block absolute inset-0">
+              <MosaicBackdrop
+                language={language}
+                tiltAngleDeg={17}
+                isDark={false}
+                clearCenterFog
+                variant="leftEdge"
+                isExiting={isMosaicExiting}
+              />
+            </div>
+            <div className="lg:hidden absolute inset-0">
+              <MosaicBackdrop
+                language={language}
+                tiltAngleDeg={12}
+                isDark={false}
+                clearCenterFog
+                variant="full"
+                isExiting={isMosaicExiting}
+              />
+            </div>
+          </div>
+
+          <div
+            className={`atrium-photo-grid-form relative z-20 w-full max-w-[460px] shrink-0 flex flex-col items-center px-6 sm:px-8 py-6 lg:p-0 rounded-[20px] lg:rounded-none backdrop-blur-md lg:backdrop-blur-none border border-[rgba(20,17,15,0.10)] lg:border-0 shadow-[0_24px_60px_-24px_rgba(13,13,13,0.22)] lg:shadow-none ${
+              isMosaicExiting ? 'atrium-auth-form-exit' : ''
+            }`}
+          >
             <div
               style={{ '--cascade-base': '20ms' } as React.CSSProperties}
               className="w-full flex flex-col items-center"
             >
-              {/* Centered Monochrome Login Form (pixel-matched to Step 0 Sign-Up) */}
+              {/* Monochrome Login Form (pixel-matched to Step 0 Sign-Up) */}
               <div className="w-full flex flex-col gap-5 sm:gap-7 py-2 sm:py-3 overflow-visible">
-                {/* Mobile Brand Anchor (Desktop logo is fixed viewport top-center) */}
+                {/* Brand Anchor centered inside the form column */}
                 <div
                   data-auth-logo-anchor="true"
                   style={{ '--cascade-idx': 0, '--cascade-step': '24ms' } as React.CSSProperties}
-                  className="onb-cascade-item flex lg:hidden items-center justify-center shrink-0"
+                  className="onb-cascade-item flex items-center justify-center shrink-0"
                 >
                   <a
                     href={LANDING_PAGE_URL}
@@ -1077,11 +1117,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                       style={{ '--cascade-idx': 1, '--cascade-step': '24ms' } as React.CSSProperties}
                       className="onb-cascade-item onb-cascade-text onboarding-auth-title text-[var(--onb-ink)]"
                     >
-                      {isAr
-                        ? 'تسجيل الدخول إلى أتريوم'
-                        : isFr
-                        ? 'Connexion à Atrium'
-                        : 'Sign in to Atrium'}
+                      <MaskedRevealText
+                        text={
+                          isAr
+                            ? 'تسجيل الدخول إلى أتريوم'
+                            : isFr
+                            ? 'Connexion à Atrium'
+                            : 'Sign in to Atrium'
+                        }
+                        isRtl={isAr}
+                        delayMs={80}
+                        wordStaggerMs={26}
+                        durationMs={460}
+                      />
                     </h1>
                   </div>
 
@@ -1461,7 +1509,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 >
                   <button
                     type="button"
-                    onClick={onStartOnboarding}
+                    onClick={handleStartOnboardingWithExit}
                     className="text-[14px] leading-[20px] font-medium text-[var(--onb-ink)] hover:underline transition-colors cursor-pointer shrink-0"
                   >
                     {isAr ? 'إنشاء مساحة عمل' : isFr ? 'Créer un espace' : 'Create a workspace'}
@@ -1868,18 +1916,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         error={spacePickError}
         onSelect={handleSpaceSelect}
         onCancel={handleSpaceCancel}
-      />
-
-      <AuthPreviewTriggerButton
-        language={language}
-        onClick={() => setConceptsPreviewOpen(true)}
-      />
-
-      <AuthConceptsPreviewOverlay
-        isOpen={conceptsPreviewOpen}
-        initialMode="login"
-        language={language}
-        onClose={() => setConceptsPreviewOpen(false)}
       />
 
     </OnboardingBackdrop>
