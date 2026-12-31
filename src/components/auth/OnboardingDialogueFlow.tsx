@@ -163,6 +163,7 @@ export interface OnboardingDialogueFlowProps {
 
 type DialogueNodeId =
   | 'password'
+  | 'language'
   | 'frustration'
   | 'goal'
   | 'workflow'
@@ -607,6 +608,7 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
     const list: DialogueNodeId[] = [];
     if (oauthNeedsPasswordSetup) list.push('password');
     list.push(
+      'language',
       'frustration',
       'goal',
       'workflow',
@@ -1281,6 +1283,12 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
           : isFr
           ? 'Votre compte Google est connecté. Choisissez un mot de passe Atrium.'
           : 'Your Google account is connected. Set an Atrium password first.';
+      case 'language':
+        return isAr
+          ? 'أتريوم يتحدث العربية والفرنسية والإنجليزية. وأنت، بأي لغة تتحدث؟'
+          : isFr
+          ? 'Atrium parle العربية, français et anglais. Et vous, quelle langue parlez-vous ?'
+          : 'Atrium speaks العربية, French, and English. What do you speak?';
       case 'frustration':
         return isAr
           ? 'ما أكبر عائق يستهلك وقتك يومياً اليوم؟'
@@ -1448,6 +1456,8 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
     switch (id) {
       case 'password':
         return isAr ? 'تم إنشاء كلمة المرور' : isFr ? 'Mot de passe configuré' : 'Password set';
+      case 'language':
+        return language === 'ar' ? 'العربية' : language === 'fr' ? 'Français' : 'English';
       case 'frustration':
         return joinLabels(
           activeFrustrations
@@ -1537,6 +1547,12 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
   /** Quiet 1-line contextual micro-acknowledgment (no bubble chrome, zero avatars). */
   const lockedAckText = (id: DialogueNodeId): string | undefined => {
     switch (id) {
+      case 'language':
+        return language === 'ar'
+          ? 'ممتاز — سنواصل بالعربية.'
+          : language === 'fr'
+          ? 'Parfait — nous continuons en français.'
+          : 'Great — we’ll continue in English.';
       case 'frustration':
         if (activeFrustrations.includes('postal_payments')) {
           return isAr
@@ -1841,7 +1857,7 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
                   text={promptCopy(nodeId)}
                   active={isActive && !promptReadyFor[nodeId]}
                   instant={isReducedMotion || !isActive || Boolean(promptReadyFor[nodeId])}
-                  byWord={isAr}
+                  byWord={isAr || nodeId === 'language'}
                   skipSignal={skipTypingTick}
                   charDelayMs={13}
                   startDelayMs={40}
@@ -1926,6 +1942,28 @@ export const OnboardingDialogueFlow: React.FC<OnboardingDialogueFlowProps> = ({
                         </div>
                       </form>
                     )}
+
+                    {nodeId === 'language' &&
+                      (
+                        [
+                          { id: 'ar' as SupportedLanguage, label: <span dir="rtl" lang="ar">العربية</span> },
+                          { id: 'fr' as SupportedLanguage, label: 'Français' },
+                          { id: 'en' as SupportedLanguage, label: 'English' },
+                        ] as const
+                      ).map((opt) => (
+                        <TextChoice
+                          key={opt.id}
+                          testId={`onb-dialogue-lang-${opt.id}`}
+                          mode="single"
+                          label={opt.label}
+                          selected={language === opt.id}
+                          dimmed={isNodeCommitting && committing?.choiceKey !== opt.id}
+                          onClick={() => {
+                            onSelectLanguage(opt.id);
+                            advanceAfter('language', 260, opt.id);
+                          }}
+                        />
+                      ))}
 
                     {nodeId === 'frustration' && (
                       <>
