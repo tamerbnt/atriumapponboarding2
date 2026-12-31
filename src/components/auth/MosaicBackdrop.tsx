@@ -69,11 +69,9 @@ interface TileProps {
 
 const EDGE_KEEP_CENTER_MASK: React.CSSProperties = {
   maskImage:
-    'linear-gradient(to right, transparent 0%, black 19%, black 81%, transparent 100%), linear-gradient(to bottom, transparent 0%, black 17%, black 83%, transparent 100%)',
+    'linear-gradient(to right, transparent 0%, black 22%, black 78%, transparent 100%)',
   WebkitMaskImage:
-    'linear-gradient(to right, transparent 0%, black 19%, black 81%, transparent 100%), linear-gradient(to bottom, transparent 0%, black 17%, black 83%, transparent 100%)',
-  maskComposite: 'intersect',
-  WebkitMaskComposite: 'source-in',
+    'linear-gradient(to right, transparent 0%, black 22%, black 78%, transparent 100%)',
 };
 
 const MosaicTile: React.FC<TileProps> = React.memo(
@@ -226,8 +224,8 @@ export const MosaicBackdrop: React.FC<MosaicBackdropProps> = ({
       dispRef.current.setAttribute('scale', st.current < 0.08 ? '0' : st.current.toFixed(2));
     }
     if (turbRef.current && st.current >= 0.08) {
-      const fx = 0.022 + Math.sin(st.phase) * 0.007;
-      const fy = 0.030 + Math.cos(st.phase * 0.9) * 0.007;
+      const fx = 0.008 + Math.sin(st.phase) * 0.003;
+      const fy = 0.056 + Math.cos(st.phase * 0.9) * 0.008;
       turbRef.current.setAttribute('baseFrequency', `${fx.toFixed(4)} ${fy.toFixed(4)}`);
     }
 
@@ -266,13 +264,11 @@ export const MosaicBackdrop: React.FC<MosaicBackdropProps> = ({
   const handleMove = useCallback(
     (e: React.PointerEvent<HTMLDivElement>, _el: HTMLDivElement) => {
       if (isReducedMotion) return;
-      const dx = e.clientX - lensRef.current.lastX;
-      const dy = e.clientY - lensRef.current.lastY;
-      const speed = Math.hypot(dx, dy);
+      const horizSpeed = Math.abs(e.clientX - lensRef.current.lastX);
       lensRef.current.lastX = e.clientX;
       lensRef.current.lastY = e.clientY;
-      if (speed > 1.5) {
-        wakeLens(18 + speed * 0.9);
+      if (horizSpeed > 1.2) {
+        wakeLens(18 + horizSpeed * 1.15);
       }
     },
     [isReducedMotion, wakeLens]
@@ -331,18 +327,21 @@ export const MosaicBackdrop: React.FC<MosaicBackdropProps> = ({
             <feTurbulence
               ref={turbRef}
               type="fractalNoise"
-              baseFrequency="0.016 0.022"
+              baseFrequency="0.008 0.056"
               numOctaves="2"
               seed="11"
-              result="origLensNoise"
+              result="origLensNoiseRaw"
             />
+            <feComponentTransfer in="origLensNoiseRaw" result="origLensNoise">
+              <feFuncA type="discrete" tableValues="0.5" />
+            </feComponentTransfer>
             <feDisplacementMap
               ref={dispRef}
               in="SourceGraphic"
               in2="origLensNoise"
               scale="0"
               xChannelSelector="R"
-              yChannelSelector="G"
+              yChannelSelector="A"
             />
           </filter>
         </defs>

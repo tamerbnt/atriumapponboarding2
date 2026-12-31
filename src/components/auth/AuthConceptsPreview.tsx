@@ -15,6 +15,9 @@ import { RawMaterialsPreview } from './RawMaterialsPreview';
 import { NewApproachTwoPreview } from './NewApproachTwoPreview';
 import { LandingAtlasPreview } from './LandingAtlasPreview';
 import { MosaicBackdrop } from './MosaicBackdrop';
+import { OnbFormRow, OnbRowGroup } from './OnboardingRowSystem';
+import { LiquidButton } from '@/atrium/core';
+import { t } from '../../utils/i18n';
 
 export type PreviewAuthMode = 'login' | 'signup';
 type PreviewTabId = 'photo' | 'approach' | 'approach2' | 'approach3' | 'wordmark' | 'mark';
@@ -366,10 +369,11 @@ export const AuthConceptsPreviewOverlay: React.FC<AuthConceptsPreviewOverlayProp
   const [markAccentDot, setMarkAccentDot] = useState(false);
   const [wordmarkToneId, setWordmarkToneId] = useState<WordmarkToneId>('alabaster');
 
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberDevice, setRememberDevice] = useState(false);
+  const [rememberDevice, setRememberDevice] = useState(true);
   const [previewNotice, setPreviewNotice] = useState<string | null>(null);
 
   const [pointer, setPointer] = useState({ px: -400, py: -400 });
@@ -465,7 +469,7 @@ export const AuthConceptsPreviewOverlay: React.FC<AuthConceptsPreviewOverlayProp
     : 'w-full h-[46px] px-3.5 rounded-[12px] border text-[14.5px] outline-none backdrop-blur-sm transition-colors duration-150 focus:border-[#B83D18] placeholder:opacity-55';
 
   const panelClass = isPhotoTab
-    ? 'relative z-20 w-full max-w-[404px] shrink-0 flex flex-col items-start text-start gap-4 sm:gap-5 px-6 sm:px-8 py-5 lg:p-0 rounded-[20px] lg:rounded-none bg-white/95 backdrop-blur-md lg:bg-transparent lg:backdrop-blur-none border border-[#0D0D0D]/10 lg:border-0 shadow-[0_24px_60px_-24px_rgba(13,13,13,0.22)] lg:shadow-none'
+    ? 'atrium-photo-grid-form onb-pure-white-shell onb-floating-groups relative z-20 w-full max-w-[460px] shrink-0 flex flex-col items-center gap-5 sm:gap-6 px-6 sm:px-8 py-6 lg:p-0 rounded-[20px] lg:rounded-none backdrop-blur-md lg:backdrop-blur-none border border-[rgba(20,17,15,0.10)] lg:border-0 shadow-[0_24px_60px_-24px_rgba(13,13,13,0.22)] lg:shadow-none'
     : 'relative z-20 w-full max-w-[420px] mx-auto shrink-0 flex flex-col gap-5 sm:gap-6 items-center text-center';
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -520,6 +524,16 @@ export const AuthConceptsPreviewOverlay: React.FC<AuthConceptsPreviewOverlayProp
         <style>{`
           .atrium-photo-grid-dialog .atrium-dock-stage {
             padding-bottom: 0 !important;
+          }
+          .atrium-photo-grid-form.onb-pure-white-shell {
+            background: transparent !important;
+            display: flex !important;
+            flex-direction: column !important;
+          }
+          @media (max-width: 1023px) {
+            .atrium-photo-grid-form.onb-pure-white-shell {
+              background: rgba(255, 255, 255, 0.95) !important;
+            }
           }
           .atrium-photo-grid-main {
             overflow: hidden;
@@ -820,54 +834,336 @@ export const AuthConceptsPreviewOverlay: React.FC<AuthConceptsPreviewOverlayProp
               </div>
             )}
 
-            {/* Auth Form Container (right-edge open layout on Photo grid tab) */}
-            <div style={formSurfaceStyle} className={panelClass}>
-              {isPhotoTab && (
-                <div className="flex items-center justify-start">
+            {/* Auth Form Container */}
+            {isPhotoTab ? (
+              <div
+                style={
+                  {
+                    '--cascade-base': '20ms',
+                    fontFamily: bodyFont,
+                  } as React.CSSProperties
+                }
+                className={panelClass}
+              >
+                {/* Brand Lockup matching original onboarding / login */}
+                <div className="flex items-center justify-center shrink-0">
                   <a
                     href={LANDING_PAGE_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center transition-opacity hover:opacity-80"
+                    aria-label={
+                      isAr
+                        ? 'الانتقال إلى موقع أتريوم'
+                        : isFr
+                        ? 'Aller sur le site Atrium'
+                        : 'Go to Atrium website'
+                    }
+                    className="inline-flex items-center justify-center rounded-[10px] transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--onb-ink)]"
                   >
-                    <AtriumInteractiveLogo height={32} />
+                    <AtriumInteractiveLogo height={40} />
                   </a>
                 </div>
-              )}
 
-              <div className={`flex flex-col gap-1.5 ${isPhotoTab ? 'items-start' : 'items-center'}`}>
-                <h1
-                  style={{
-                    fontFamily: displayFont,
-                    color: 'var(--prev-ink)',
-                    letterSpacing: isAr ? 0 : '-0.025em',
-                    lineHeight: isAr ? 1.32 : 1.16,
-                    fontSize: isPhotoTab
+                {/* Centered Title matching .onboarding-auth-title */}
+                <div className="w-full flex flex-col items-center text-center">
+                  <h1 className="onboarding-auth-title text-[var(--onb-ink)]">
+                    {authMode === 'login'
                       ? isAr
-                        ? 'clamp(23px, 2.4vw, 30px)'
-                        : 'clamp(24px, 2.6vw, 32px)'
-                      : undefined,
-                    textWrap: 'balance',
-                  }}
-                  className={
-                    isPhotoTab
-                      ? 'font-bold'
-                      : 'text-[30px] sm:text-[36px] leading-[1.12] font-bold'
-                  }
-                >
-                  {authMode === 'login'
-                    ? isAr
-                      ? 'تسجيل الدخول إلى أتريوم'
+                        ? 'تسجيل الدخول إلى أتريوم'
+                        : isFr
+                        ? 'Connexion à Atrium'
+                        : 'Sign in to Atrium'
+                      : isAr
+                      ? 'أنشئ حساب أتريوم'
                       : isFr
-                      ? 'Connexion à Atrium'
-                      : 'Sign in to Atrium'
-                    : isAr
-                    ? 'إنشاء مساحة أتريوم'
-                    : isFr
-                    ? 'Rejoindre Atrium'
-                    : 'Start with Atrium'}
-                </h1>
-                {!isPhotoTab && (
+                      ? 'Créez votre compte Atrium'
+                      : 'Create your Atrium account'}
+                  </h1>
+                </div>
+
+                {/* Monochrome Google SSO & Referral buttons matching original geometry */}
+                <div className="flex flex-col gap-3 w-full">
+                  <button
+                    type="button"
+                    data-ob-btn="google"
+                    onClick={() =>
+                      setPreviewNotice(
+                        isAr
+                          ? 'تمت تجربة زر Google في وضع المعاينة.'
+                          : isFr
+                          ? 'Aperçu — connexion Google inactive ici.'
+                          : 'Preview mode — Google sign-in runs on Original.'
+                      )
+                    }
+                    className="w-full h-[48px] px-5 rounded-[12px] text-[15px] leading-[22px] tracking-[-0.01em] font-medium text-[var(--onb-ink)] flex items-center justify-center gap-2.5 cursor-pointer"
+                  >
+                    <svg className="w-4 h-4 shrink-0 text-[var(--onb-ink)]" viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        fill="currentColor"
+                        d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"
+                      />
+                    </svg>
+                    <span>
+                      {authMode === 'login'
+                        ? t('login_with_google', language)
+                        : isAr
+                        ? 'المتابعة باستخدام Google'
+                        : isFr
+                        ? 'Continuer avec Google'
+                        : 'Continue with Google'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-ob-btn="referral"
+                    onClick={() =>
+                      setPreviewNotice(
+                        isAr
+                          ? 'معاينة — إدخال رمز الدعوة متاح في النسخة الأصلية.'
+                          : isFr
+                          ? 'Aperçu — le code parrainage s’ouvre dans Original.'
+                          : 'Preview mode — referral modal opens on Original.'
+                      )
+                    }
+                    className="w-full h-[48px] px-5 rounded-[12px] text-[15px] leading-[22px] tracking-[-0.01em] font-medium text-[var(--onb-ink)] flex items-center justify-center gap-2.5 cursor-pointer"
+                  >
+                    <Gift size={16} strokeWidth={1.9} className="shrink-0" aria-hidden="true" />
+                    <span>
+                      {isAr
+                        ? 'هل لديك رمز دعوة؟'
+                        : isFr
+                        ? 'Code de parrainage ?'
+                        : 'Have a referral code?'}
+                    </span>
+                  </button>
+                </div>
+
+                {/* Grouped Inset Form Rows matching LoginScreen & PowerOnboardingScreen Step 0 */}
+                <form onSubmit={handlePreviewSubmit} className="w-full flex flex-col gap-4 sm:gap-5">
+                  <OnbRowGroup>
+                    {authMode === 'signup' && (
+                      <OnbFormRow
+                        htmlFor="prev-photo-fullname"
+                        label={isAr ? 'الاسم واللقب' : isFr ? 'Nom complet' : 'Full Name'}
+                      >
+                        <input
+                          id="prev-photo-fullname"
+                          name="fullName"
+                          type="text"
+                          autoComplete="name"
+                          value={fullName}
+                          onChange={(e) => setFullName(e.target.value)}
+                          placeholder={isAr ? 'الاسم الكامل' : isFr ? 'Votre nom' : 'Your name'}
+                          className="onb-form-input"
+                        />
+                      </OnbFormRow>
+                    )}
+
+                    <OnbFormRow
+                      htmlFor="prev-photo-email"
+                      label={isAr ? 'البريد الإلكتروني' : isFr ? 'E-mail' : 'Work Email'}
+                    >
+                      <input
+                        id="prev-photo-email"
+                        name="email"
+                        type="email"
+                        autoComplete="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="name@company.com"
+                        className="onb-form-input"
+                      />
+                    </OnbFormRow>
+
+                    <OnbFormRow
+                      htmlFor="prev-photo-password"
+                      label={isAr ? 'كلمة المرور' : isFr ? 'Mot de passe' : 'Password'}
+                      divider={false}
+                    >
+                      <input
+                        id="prev-photo-password"
+                        name="password"
+                        type={showPassword ? 'text' : 'password'}
+                        autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="••••••••"
+                        className="onb-form-input"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((v) => !v)}
+                        aria-label={
+                          showPassword
+                            ? isAr
+                              ? 'إخفاء كلمة المرور'
+                              : isFr
+                              ? 'Masquer le mot de passe'
+                              : 'Hide password'
+                            : isAr
+                            ? 'إظهار كلمة المرور'
+                            : isFr
+                            ? 'Afficher le mot de passe'
+                            : 'Show password'
+                        }
+                        className="shrink-0 ms-2 w-7 h-7 rounded-[6px] inline-flex items-center justify-center text-[var(--onb-ink-muted)] hover:text-[var(--onb-ink)] transition-colors cursor-pointer"
+                      >
+                        {showPassword ? (
+                          <EyeOff size={16} strokeWidth={1.6} aria-hidden="true" />
+                        ) : (
+                          <Eye size={16} strokeWidth={1.6} aria-hidden="true" />
+                        )}
+                      </button>
+                    </OnbFormRow>
+                  </OnbRowGroup>
+
+                  {authMode === 'login' ? (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-3 px-0.5">
+                        <label className="inline-flex items-center gap-2.5 cursor-pointer select-none text-[14px] leading-[20px] font-normal text-[var(--onb-ink-muted)] hover:text-[var(--onb-ink)] transition-colors">
+                          <input
+                            type="checkbox"
+                            checked={rememberDevice}
+                            onChange={(e) => setRememberDevice(e.target.checked)}
+                            className="sr-only"
+                          />
+                          <span
+                            aria-hidden="true"
+                            className={`onb-checkbox ${rememberDevice ? 'is-checked' : ''}`}
+                          >
+                            {rememberDevice && <Check size={11} strokeWidth={2.75} />}
+                          </span>
+                          <span>
+                            {isAr ? 'إبقائي متصلاً' : isFr ? 'Rester connecté' : 'Keep me signed in'}
+                          </span>
+                        </label>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPreviewNotice(
+                              isAr
+                                ? 'وضع المعاينة — إعادة التعيين في النسخة الأصلية.'
+                                : isFr
+                                ? 'Aperçu — réinitialisation disponible dans Original.'
+                                : 'Preview mode — password reset opens on Original.'
+                            )
+                          }
+                          className="text-[14px] leading-[20px] font-medium text-[var(--onb-ink-muted)] hover:text-[var(--onb-ink)] transition-colors cursor-pointer bg-transparent border-0"
+                        >
+                          {isAr ? 'نسيت كلمة المرور؟' : isFr ? 'Mot de passe oublié ?' : 'Forgot password?'}
+                        </button>
+                      </div>
+
+                      <button type="submit" className="onb-btn-primary w-full h-[48px]">
+                        <span>
+                          {isAr ? 'دخول إلى مساحة العمل' : isFr ? 'Se connecter' : 'Sign In'}
+                        </span>
+                        <ArrowRight
+                          size={15}
+                          strokeWidth={1.8}
+                          aria-hidden="true"
+                          className={isAr ? 'rotate-180' : ''}
+                        />
+                      </button>
+
+                      {/* Centered footer link directly under Se connecter */}
+                      <div className="pt-1 flex flex-col items-center w-full">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAuthMode('signup');
+                            setPreviewNotice(null);
+                          }}
+                          className="text-[14px] leading-[20px] font-medium text-[var(--onb-ink)] hover:underline transition-colors cursor-pointer bg-transparent border-0 shrink-0"
+                        >
+                          {isAr ? 'إنشاء مساحة عمل' : isFr ? 'Créer un espace' : 'Create a workspace'}
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    /* Inline bottom nav matching PowerOnboardingScreen Step 0 */
+                    <div className="pt-2 flex items-center justify-between gap-4 shrink-0 w-full">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthMode('login');
+                          setPreviewNotice(null);
+                        }}
+                        className="text-[14px] leading-[20px] font-medium text-[var(--onb-ink-muted)] hover:text-[var(--onb-ink)] transition-colors cursor-pointer bg-transparent border-0 text-start whitespace-nowrap"
+                      >
+                        {isAr
+                          ? 'لديك حساب بالفعل؟ تسجيل الدخول'
+                          : isFr
+                          ? 'Déjà un compte ? Se connecter'
+                          : 'Already have an account? Sign in'}
+                      </button>
+
+                      <LiquidButton
+                        key="prev-photo-continue-btn"
+                        id="prev-photo-continue-btn"
+                        kind="continue"
+                        tone="ink"
+                        size={40}
+                        onPress={() => {
+                          setPreviewNotice(
+                            isAr
+                              ? 'وضع المعاينة فقط — اضغط «الأصلي» للمتابعة.'
+                              : isFr
+                              ? 'Mode aperçu — cliquez sur Original pour continuer.'
+                              : 'Preview mode — click Original to continue signup.'
+                          );
+                          return true;
+                        }}
+                        labels={{
+                          idle: isAr ? 'متابعة' : isFr ? 'Continuer' : 'Continue',
+                          busy: isAr ? 'متابعة' : isFr ? 'Continuer' : 'Continue',
+                          done: isAr ? 'متابعة' : isFr ? 'Continuer' : 'Continue',
+                          error: isAr ? 'متابعة' : isFr ? 'Continuer' : 'Continue',
+                        }}
+                        aria-label={isAr ? 'متابعة' : isFr ? 'Continuer' : 'Continue'}
+                        className="shrink-0"
+                      />
+                    </div>
+                  )}
+
+                  {previewNotice && (
+                    <p
+                      role="status"
+                      style={{ fontFamily: bodyFont }}
+                      className="text-[12.5px] leading-[1.4] text-[#9E2610] text-center"
+                    >
+                      {previewNotice}
+                    </p>
+                  )}
+                </form>
+              </div>
+            ) : (
+              <div style={formSurfaceStyle} className={panelClass}>
+                <div className="flex flex-col gap-1.5 items-center">
+                  <h1
+                    style={{
+                      fontFamily: displayFont,
+                      color: 'var(--prev-ink)',
+                      letterSpacing: isAr ? 0 : '-0.025em',
+                      lineHeight: isAr ? 1.32 : 1.16,
+                      textWrap: 'balance',
+                    }}
+                    className="text-[30px] sm:text-[36px] leading-[1.12] font-bold"
+                  >
+                    {authMode === 'login'
+                      ? isAr
+                        ? 'تسجيل الدخول إلى أتريوم'
+                        : isFr
+                        ? 'Connexion à Atrium'
+                        : 'Sign in to Atrium'
+                      : isAr
+                      ? 'إنشاء مساحة أتريوم'
+                      : isFr
+                      ? 'Rejoindre Atrium'
+                      : 'Start with Atrium'}
+                  </h1>
                   <p
                     style={{ fontFamily: bodyFont, color: 'var(--prev-muted)' }}
                     className="text-[14px] max-w-[36ch] leading-[1.45]"
@@ -884,54 +1180,18 @@ export const AuthConceptsPreviewOverlay: React.FC<AuthConceptsPreviewOverlayProp
                       ? 'Configurez votre espace de travail en quelques minutes.'
                       : 'Set up your workspace in a few calm minutes.'}
                   </p>
-                )}
-              </div>
+                </div>
 
-              <div className="flex flex-col gap-2.5 w-full">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPreviewNotice(
-                      isAr
-                        ? 'تمت تجربة زر Google في وضع المعاينة.'
-                        : isFr
-                        ? 'Aperçu — connexion Google inactive ici.'
-                        : 'Preview mode — Google sign-in runs on Original.'
-                    )
-                  }
-                  style={{
-                    backgroundColor: 'var(--prev-input-bg)',
-                    borderColor: 'var(--prev-input-border)',
-                    color: 'var(--prev-ink)',
-                    fontFamily: bodyFont,
-                  }}
-                  className={`w-full ${isPhotoTab ? 'h-[44px]' : 'h-[46px]'} px-5 rounded-[12px] border text-[15px] leading-[22px] tracking-[-0.01em] font-medium inline-flex items-center justify-center gap-2.5 cursor-pointer backdrop-blur-sm transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:border-[rgba(56,50,45,0.28)] active:scale-[0.99] shadow-[0_6px_18px_-14px_rgba(56,50,45,0.26)]`}
-                >
-                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                    <path
-                      fill="currentColor"
-                      d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"
-                    />
-                  </svg>
-                  <span>
-                    {isAr
-                      ? 'المتابعة بحساب Google'
-                      : isFr
-                      ? 'Continuer avec Google'
-                      : 'Continue with Google'}
-                  </span>
-                </button>
-
-                {authMode === 'login' && (
+                <div className="flex flex-col gap-2.5 w-full">
                   <button
                     type="button"
                     onClick={() =>
                       setPreviewNotice(
                         isAr
-                          ? 'معاينة — إدخال رمز الدعوة متاح في النسخة الأصلية.'
+                          ? 'تمت تجربة زر Google في وضع المعاينة.'
                           : isFr
-                          ? 'Aperçu — le code parrainage s’ouvre dans Original.'
-                          : 'Preview mode — referral modal opens on Original.'
+                          ? 'Aperçu — connexion Google inactive ici.'
+                          : 'Preview mode — Google sign-in runs on Original.'
                       )
                     }
                     style={{
@@ -940,21 +1200,55 @@ export const AuthConceptsPreviewOverlay: React.FC<AuthConceptsPreviewOverlayProp
                       color: 'var(--prev-ink)',
                       fontFamily: bodyFont,
                     }}
-                    className={`w-full ${isPhotoTab ? 'h-[44px]' : 'h-[46px]'} px-5 rounded-[12px] border text-[15px] leading-[22px] tracking-[-0.01em] font-medium inline-flex items-center justify-center gap-2.5 cursor-pointer backdrop-blur-sm transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:border-[rgba(56,50,45,0.28)] active:scale-[0.99] shadow-[0_6px_18px_-14px_rgba(56,50,45,0.22)]`}
+                    className="w-full h-[46px] px-5 rounded-[12px] border text-[15px] leading-[22px] tracking-[-0.01em] font-medium inline-flex items-center justify-center gap-2.5 cursor-pointer backdrop-blur-sm transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:border-[rgba(56,50,45,0.28)] active:scale-[0.99] shadow-[0_6px_18px_-14px_rgba(56,50,45,0.26)]"
                   >
-                    <Gift size={15} strokeWidth={1.8} aria-hidden="true" />
+                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        fill="currentColor"
+                        d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"
+                      />
+                    </svg>
                     <span>
                       {isAr
-                        ? 'هل لديك رمز دعوة؟'
+                        ? 'المتابعة بحساب Google'
                         : isFr
-                        ? 'Code de parrainage ?'
-                        : 'Have a referral code?'}
+                        ? 'Continuer avec Google'
+                        : 'Continue with Google'}
                     </span>
                   </button>
-                )}
-              </div>
 
-              {!isPhotoTab && (
+                  {authMode === 'login' && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPreviewNotice(
+                          isAr
+                            ? 'معاينة — إدخال رمز الدعوة متاح في النسخة الأصلية.'
+                            : isFr
+                            ? 'Aperçu — le code parrainage s’ouvre dans Original.'
+                            : 'Preview mode — referral modal opens on Original.'
+                        )
+                      }
+                      style={{
+                        backgroundColor: 'var(--prev-input-bg)',
+                        borderColor: 'var(--prev-input-border)',
+                        color: 'var(--prev-ink)',
+                        fontFamily: bodyFont,
+                      }}
+                      className="w-full h-[46px] px-5 rounded-[12px] border text-[15px] leading-[22px] tracking-[-0.01em] font-medium inline-flex items-center justify-center gap-2.5 cursor-pointer backdrop-blur-sm transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:border-[rgba(56,50,45,0.28)] active:scale-[0.99] shadow-[0_6px_18px_-14px_rgba(56,50,45,0.22)]"
+                    >
+                      <Gift size={15} strokeWidth={1.8} aria-hidden="true" />
+                      <span>
+                        {isAr
+                          ? 'هل لديك رمز دعوة؟'
+                          : isFr
+                          ? 'Code de parrainage ?'
+                          : 'Have a referral code?'}
+                      </span>
+                    </button>
+                  )}
+                </div>
+
                 <div className="w-full flex items-center gap-3">
                   <span
                     className="h-px flex-1"
@@ -979,198 +1273,141 @@ export const AuthConceptsPreviewOverlay: React.FC<AuthConceptsPreviewOverlayProp
                     }}
                   />
                 </div>
-              )}
 
-              <form onSubmit={handlePreviewSubmit} className={`w-full flex flex-col ${isPhotoTab ? 'gap-3' : 'gap-3'} text-start`}>
-                <div className="flex flex-col gap-1.5">
-                  <label
-                    htmlFor="prev-email-wordmark"
-                    style={{
-                      fontFamily: bodyFont,
-                      color: 'var(--prev-muted)',
-                    }}
-                    className="text-[13.5px] leading-[19px] font-medium"
-                  >
-                    {isAr ? 'البريد الإلكتروني' : isFr ? 'E-mail' : 'Work Email'}
-                  </label>
-                  <input
-                    id="prev-email-wordmark"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="name@company.com"
-                    style={
-                      isPhotoTab
-                        ? { fontFamily: bodyFont }
-                        : {
-                            backgroundColor: 'var(--prev-input-bg)',
-                            borderColor: 'var(--prev-input-border)',
-                            color: 'var(--prev-ink)',
-                            fontFamily: bodyFont,
-                          }
-                    }
-                    className={inputBaseClass}
-                  />
-                </div>
-
-                {authMode === 'login' && (
+                <form onSubmit={handlePreviewSubmit} className="w-full flex flex-col gap-3 text-start">
                   <div className="flex flex-col gap-1.5">
                     <label
-                      htmlFor="prev-pass-wordmark"
+                      htmlFor="prev-email-wordmark"
                       style={{
                         fontFamily: bodyFont,
                         color: 'var(--prev-muted)',
                       }}
                       className="text-[13.5px] leading-[19px] font-medium"
                     >
-                      {isAr ? 'كلمة المرور' : isFr ? 'Mot de passe' : 'Password'}
+                      {isAr ? 'البريد الإلكتروني' : isFr ? 'E-mail' : 'Work Email'}
                     </label>
-                    <div className="relative">
-                      <input
-                        id="prev-pass-wordmark"
-                        type={showPassword ? 'text' : 'password'}
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="••••••••"
-                        style={
-                          isPhotoTab
-                            ? { fontFamily: bodyFont }
-                            : {
-                                backgroundColor: 'var(--prev-input-bg)',
-                                borderColor: 'var(--prev-input-border)',
-                                color: 'var(--prev-ink)',
-                                fontFamily: bodyFont,
-                              }
-                        }
-                        className={`${inputBaseClass} pe-11`}
-                      />
-                      <button
-                        type="button"
-                        aria-label={
-                          showPassword
-                            ? isAr
-                              ? 'إخفاء كلمة المرور'
-                              : isFr
-                              ? 'Masquer le mot de passe'
-                              : 'Hide password'
-                            : isAr
-                            ? 'إظهار كلمة المرور'
-                            : isFr
-                            ? 'Afficher le mot de passe'
-                            : 'Show password'
-                        }
-                        onClick={() => setShowPassword((v) => !v)}
-                        style={{ color: 'var(--prev-muted)' }}
-                        className="absolute inset-y-0 end-0 w-10 inline-flex items-center justify-center cursor-pointer hover:opacity-100 opacity-75"
-                      >
-                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                      </button>
-                    </div>
+                    <input
+                      id="prev-email-wordmark"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="name@company.com"
+                      style={{
+                        backgroundColor: 'var(--prev-input-bg)',
+                        borderColor: 'var(--prev-input-border)',
+                        color: 'var(--prev-ink)',
+                        fontFamily: bodyFont,
+                      }}
+                      className={inputBaseClass}
+                    />
                   </div>
-                )}
 
-                {isPhotoTab && authMode === 'login' && (
-                  <div
-                    style={{ fontFamily: bodyFont }}
-                    className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[14px] leading-[20px]"
-                  >
-                    <label className="inline-flex items-center gap-2.5 cursor-pointer select-none text-[14px] leading-[20px] font-normal text-[#0D0D0D]/62 hover:text-[#0D0D0D] transition-colors">
-                      <input
-                        type="checkbox"
-                        checked={rememberDevice}
-                        onChange={(e) => setRememberDevice(e.target.checked)}
-                        className="sr-only"
-                      />
-                      <span
-                        aria-hidden="true"
-                        className={`w-[16px] h-[16px] rounded-[4px] border inline-flex items-center justify-center transition-colors ${
-                          rememberDevice
-                            ? 'bg-[#0D0D0D] border-[#0D0D0D] text-white'
-                            : 'bg-white border-[#0D0D0D]/24'
-                        }`}
+                  {authMode === 'login' && (
+                    <div className="flex flex-col gap-1.5">
+                      <label
+                        htmlFor="prev-pass-wordmark"
+                        style={{
+                          fontFamily: bodyFont,
+                          color: 'var(--prev-muted)',
+                        }}
+                        className="text-[13.5px] leading-[19px] font-medium"
                       >
-                        {rememberDevice && <Check size={11} strokeWidth={2.75} />}
-                      </span>
-                      <span>
-                        {isAr ? 'إبقائي متصلاً' : isFr ? 'Rester connecté' : 'Keep me signed in'}
-                      </span>
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPreviewNotice(
-                          isAr
-                            ? 'وضع المعاينة — إعادة التعيين في النسخة الأصلية.'
-                            : isFr
-                            ? 'Aperçu — réinitialisation disponible dans Original.'
-                            : 'Preview mode — password reset opens on Original.'
-                        )
-                      }
-                      style={{ color: 'var(--prev-muted)' }}
-                      className="font-medium hover:text-[#0D0D0D] transition-colors cursor-pointer bg-transparent border-0"
+                        {isAr ? 'كلمة المرور' : isFr ? 'Mot de passe' : 'Password'}
+                      </label>
+                      <div className="relative">
+                        <input
+                          id="prev-pass-wordmark"
+                          type={showPassword ? 'text' : 'password'}
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder="••••••••"
+                          style={{
+                            backgroundColor: 'var(--prev-input-bg)',
+                            borderColor: 'var(--prev-input-border)',
+                            color: 'var(--prev-ink)',
+                            fontFamily: bodyFont,
+                          }}
+                          className={`${inputBaseClass} pe-11`}
+                        />
+                        <button
+                          type="button"
+                          aria-label={
+                            showPassword
+                              ? isAr
+                                ? 'إخفاء كلمة المرور'
+                                : isFr
+                                ? 'Masquer le mot de passe'
+                                : 'Hide password'
+                              : isAr
+                              ? 'إظهار كلمة المرور'
+                              : isFr
+                              ? 'Afficher le mot de passe'
+                              : 'Show password'
+                          }
+                          onClick={() => setShowPassword((v) => !v)}
+                          style={{ color: 'var(--prev-muted)' }}
+                          className="absolute inset-y-0 end-0 w-10 inline-flex items-center justify-center cursor-pointer hover:opacity-100 opacity-75"
+                        >
+                          {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    style={{
+                      backgroundColor: 'var(--prev-cta-bg)',
+                      color: 'var(--prev-cta-ink)',
+                      fontFamily: bodyFont,
+                    }}
+                    className="group mt-1 w-full h-[48px] px-5 rounded-[12px] text-[15px] leading-[22px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:opacity-92 active:scale-[0.99] shadow-[0_12px_28px_-14px_rgba(32,25,20,0.45)]"
+                  >
+                    <span>
+                      {authMode === 'login'
+                        ? isAr
+                          ? 'دخول إلى مساحة العمل'
+                          : isFr
+                          ? 'Se connecter'
+                          : 'Sign In'
+                        : isAr
+                        ? 'متابعة'
+                        : isFr
+                        ? 'Continuer'
+                        : 'Continue'}
+                    </span>
+                    <ArrowRight
+                      size={15}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                      className="transition-transform duration-150 group-hover:translate-x-[2px] rtl:rotate-180 rtl:group-hover:-translate-x-[2px]"
+                    />
+                  </button>
+
+                  {previewNotice && (
+                    <p
+                      role="status"
+                      style={{
+                        fontFamily: bodyFont,
+                        color: isDarkCanvas ? '#F3B49B' : '#9B3514',
+                      }}
+                      className="text-[12.5px] leading-[1.4] pt-0.5 text-center"
                     >
-                      {isAr ? 'نسيت كلمة المرور؟' : isFr ? 'Mot de passe oublié ?' : 'Forgot password?'}
-                    </button>
-                  </div>
-                )}
+                      {previewNotice}
+                    </p>
+                  )}
+                </form>
 
                 <button
-                  type="submit"
-                  style={{
-                    backgroundColor: 'var(--prev-cta-bg)',
-                    color: 'var(--prev-cta-ink)',
-                    fontFamily: bodyFont,
+                  type="button"
+                  onClick={() => {
+                    setAuthMode((m) => (m === 'login' ? 'signup' : 'login'));
+                    setPreviewNotice(null);
                   }}
-                  className={`group mt-1 w-full ${isPhotoTab ? 'h-[44px]' : 'h-[48px]'} px-5 rounded-[12px] text-[15px] leading-[22px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer transition-all duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:opacity-92 active:scale-[0.99] shadow-[0_12px_28px_-14px_rgba(32,25,20,0.45)]`}
+                  style={{ fontFamily: bodyFont, color: 'var(--prev-muted)' }}
+                  className="mx-auto text-[14px] leading-[20px] cursor-pointer bg-transparent border-0 transition-colors hover:opacity-100"
                 >
-                  <span>
-                    {authMode === 'login'
-                      ? isAr
-                        ? 'دخول إلى مساحة العمل'
-                        : isFr
-                        ? 'Se connecter'
-                        : 'Sign In'
-                      : isAr
-                      ? 'متابعة'
-                      : isFr
-                      ? 'Continuer'
-                      : 'Continue'}
-                  </span>
-                  <ArrowRight
-                    size={15}
-                    strokeWidth={2}
-                    aria-hidden="true"
-                    className="transition-transform duration-150 group-hover:translate-x-[2px] rtl:rotate-180 rtl:group-hover:-translate-x-[2px]"
-                  />
-                </button>
-
-                {previewNotice && (
-                  <p
-                    role="status"
-                    style={{
-                      fontFamily: bodyFont,
-                      color: isDarkCanvas ? '#F3B49B' : '#9B3514',
-                    }}
-                    className="text-[12.5px] leading-[1.4] pt-0.5 text-center"
-                  >
-                    {previewNotice}
-                  </p>
-                )}
-              </form>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthMode((m) => (m === 'login' ? 'signup' : 'login'));
-                  setPreviewNotice(null);
-                }}
-                style={{ fontFamily: bodyFont, color: isPhotoTab ? 'var(--prev-ink)' : 'var(--prev-muted)' }}
-                className={`${isPhotoTab ? 'self-start font-medium hover:underline' : 'mx-auto'} text-[14px] leading-[20px] cursor-pointer bg-transparent border-0 transition-colors hover:opacity-100`}
-              >
-                {authMode === 'login' ? (
-                  isPhotoTab ? (
-                    isAr ? 'إنشاء مساحة عمل' : isFr ? 'Créer un espace' : 'Create a workspace'
-                  ) : (
+                  {authMode === 'login' ? (
                     <>
                       {isAr
                         ? 'جديد على أتريوم؟ '
@@ -1184,24 +1421,24 @@ export const AuthConceptsPreviewOverlay: React.FC<AuthConceptsPreviewOverlayProp
                         {isAr ? 'إنشاء حساب' : isFr ? 'Créer un compte' : 'Create account'}
                       </span>
                     </>
-                  )
-                ) : (
-                  <>
-                    {isAr
-                      ? 'لديك حساب بالفعل؟ '
-                      : isFr
-                      ? 'Déjà inscrit ? '
-                      : 'Already have an account? '}
-                    <span
-                      style={{ color: 'var(--prev-ink)' }}
-                      className="font-semibold underline underline-offset-4"
-                    >
-                      {isAr ? 'تسجيل الدخول' : isFr ? 'Se connecter' : 'Sign in'}
-                    </span>
-                  </>
-                )}
-              </button>
-            </div>
+                  ) : (
+                    <>
+                      {isAr
+                        ? 'لديك حساب بالفعل؟ '
+                        : isFr
+                        ? 'Déjà inscrit ? '
+                        : 'Already have an account? '}
+                      <span
+                        style={{ color: 'var(--prev-ink)' }}
+                        className="font-semibold underline underline-offset-4"
+                      >
+                        {isAr ? 'تسجيل الدخول' : isFr ? 'Se connecter' : 'Sign in'}
+                      </span>
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
 
             {/* Live Grid Controls (Wordmark & Form Mark tabs only — no bottom container on Photo grid) */}
             {!isPhotoTab && (
